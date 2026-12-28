@@ -128,8 +128,8 @@ function medicineCap(account) { return 10 + rankOf(account, 'تمريض') * 5; }
 function medicinePrice(account) { return 500 + rankOf(account, 'تمريض') * 100; }
 const MAX_PAYLOAD = 65536; // يكفي لرسائل إشارة WebRTC (SDP/ICE)
 const COLORS = ['#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#1abc9c', '#e67e22', '#fd79a8'];
-const CHAT_RANGE = 460;   // دردشة «قريب» تصل من حولك فقط
-const VOICE_RANGE = 340;  // الميكروفون القرباني: من يسمعك ومن تسمعه
+const CHAT_RANGE = 84;   // 1.126.0 ~60 game metres (APK scale 1.4)   // دردشة «قريب» تصل من حولك فقط
+const VOICE_RANGE = 63;  // 1.126.0 ~45 game metres  // الميكروفون القرباني: من يسمعك ومن تسمعه
 const MISSION_POINTS = [
   { label: 'باب اليمن', x: 800, y: 470 }, { label: 'مقر الشرطة', x: 260, y: 640 },
   { label: 'الميناء', x: 1350, y: 660 }, { label: 'المطار', x: 1350, y: 320 },
@@ -326,10 +326,10 @@ function sendJson(res, code, obj) {
     'X-Content-Type-Options': 'nosniff' });
   res.end(JSON.stringify(obj));
 }
-function readJsonBody(req) {
+function readJsonBody(req, maxBytes) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on('data', c => { size += c.length; if (size > 4096) { reject(new Error('too large')); req.destroy(); } else chunks.push(c); });
+    req.on('data', c => { size += c.length; if (size > (maxBytes || 4096)) { reject(new Error('too large')); req.destroy(); } else chunks.push(c); });
     req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch (e) { reject(e); } });
     req.on('error', reject);
   });
@@ -432,7 +432,7 @@ async function handleGameApi(req, res, pathname, url) {
   let pollId = url.searchParams.get('pollId') || '';
   let body = null;
   if (req.method === 'POST') {
-    try { body = await readJsonBody(req); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
+    try { body = await readJsonBody(req, 200000); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
     pollId = body.pollId || pollId;
   }
   const s = pollSessions.get(pollId);
@@ -580,7 +580,7 @@ function handleMessage(id, socket, msg, joined, account) {
     const faction = FACTIONS.includes(account.faction) ? account.faction : 'مدني'; // approval only
     const p = {
       id, name, faction, country: countryOf(account.country)[0], language: cleanLang(account.language),
-      x: 300 + (id * 90) % 900, y: 500, dir: 0,
+      x: 800 + ((id * 37) % 60) - 30, y: 335, dir: 0, placed: false,
       color: COLORS[(id - 1) % COLORS.length], ws: socket,
       money: Number(account.money) || 0, debt: Number(account.debt) || 0,
       fines: Number(account.fines) || 0, health: 100, deadUntil: 0, jailedUntil: 0, lastMoveAt: Date.now(), talking: false, mission: null, state: 'idle',
@@ -625,10 +625,19 @@ function handleMessage(id, socket, msg, joined, account) {
     const ny = clamp(msg.y, 20, WORLD.h - 20);
     const now = Date.now();
     const maxStep = 40 + Math.min(400, (now - p.lastMoveAt) * 0.35);
-    if (Math.hypot(nx - p.x, ny - p.y) > maxStep) {
-      sendFrame(socket, JSON.stringify({ type: 'move', id, x: p.x, y: p.y, dir: p.dir }));
-      return joined;
+    if (p.placed && Math.hypot(nx - p.x, ny - p.y) > maxStep) {
+      // respawn / jail release / tow are real teleports in the game:
+      // the same far target three times in a row is accepted.
+      if (Math.hypot(nx - (p.denyX || 0), ny - (p.denyY || 0)) < 30)
+        p.denyCount = (p.denyCount || 0) + 1;
+      else { p.denyX = nx; p.denyY = ny; p.denyCount = 1; }
+      if (p.denyCount < 3) {
+        sendFrame(socket, JSON.stringify({ type: 'move', id, x: p.x, y: p.y, dir: p.dir }));
+        return joined;
+      }
+      p.denyCount = 0;
     }
+    p.placed = true;
     const moved = Math.hypot(nx - p.x, ny - p.y);
     p.x = nx; p.y = ny; p.lastMoveAt = now;
     p.dir = clamp(msg.dir, -Math.PI, Math.PI);
@@ -665,6 +674,17 @@ function handleMessage(id, socket, msg, joined, account) {
       if (dist > VOICE_RANGE * 1.5) { deny(socket, 'voice', 'اللاعب بعيد عن مدى الميكروفون'); return joined; }
     }
     sendFrame(target.ws, JSON.stringify({ type: 'voice', from: id, fromName: p.name, faction: p.faction, scope, kind, data: msg.data || null }));
+  } else if (msg.type === 'voiceClip') {
+    // 1.126.0 proximity microphone from inside the phone game:
+    // short push-to-talk clip relayed ONLY to nearby real players.
+    const data = typeof msg.data === 'string' ? msg.data : '';
+    if (!data || data.length > 160000) return joined;
+    if (nowMs - (p.lastVoiceAt || 0) < 1200) return joined;
+    p.lastVoiceAt = nowMs;
+    const ev = { type: 'voiceClip', from: id, fromName: p.name, data };
+    for (const q of players.values())
+      if (q.id !== id && Math.hypot(q.x - p.x, q.y - p.y) <= VOICE_RANGE)
+        sendFrame(q.ws, JSON.stringify(ev));
   } else if (msg.type === 'talking') {
     p.talking = !!msg.on;
     broadcast({ type: 'talking', id, on: p.talking }, id);
