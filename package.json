@@ -1,0 +1,13 @@
+{
+  "name": "sanaa-rp-online",
+  "version": "0.6.0",
+  "description": "صنعاء رول بلاي — خادم الأونلاين الدائم على MAG: حساب بريد، صوت قرباني، رتب وانضمام بقبول الرتبة العليا، قائد كل فصيلة يُختار تلقائيًا كل 3 أشهر من المنضمين، طبيب يعالج وينعش، موت 10 ثوانٍ ثم المستشفى",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test-leader-election.js && node test-clients.js && node test-online2.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

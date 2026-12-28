@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>صنعاء رول بلاي — أونلاين</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+  body { background: #1a120b; color: #fff; overflow: hidden; height: 100dvh; }
+  #rotate { display: none; position: fixed; inset: 0; background: #1a120b; z-index: 50;
+    align-items: center; justify-content: center; text-align: center; font-size: 22px; padding: 24px; }
+  @media (orientation: portrait) { #rotate { display: flex; } }
+  #join { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px; background: linear-gradient(#2b1d10, #120c06); }
+  #join h1 { font-size: 30px; }
+  #join input, #join select { font-size: 18px; padding: 10px 14px; border-radius: 10px; border: none; width: 260px; text-align: center; }
+  #join button { font-size: 20px; padding: 12px 40px; border-radius: 12px; border: none;
+    background: #c0392b; color: #fff; cursor: pointer; }
+  #join .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  #join .row button { padding: 12px 22px; }
+  #registerBtn { background: #2471a3 !important; }
+  #authError { color: #ffb3a7; min-height: 22px; font-size: 16px; text-align: center; max-width: 90vw; }
+  #accountLine { color: #f1c40f; font-size: 17px; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud { position: fixed; top: 8px; right: 8px; z-index: 10; background: rgba(0,0,0,.55);
+    border-radius: 10px; padding: 8px 12px; font-size: 14px; max-width: 220px; }
+  #hud b { color: #f1c40f; }
+  #chatbox { position: fixed; bottom: 8px; right: 8px; z-index: 10; width: min(340px, 45vw); }
+  #chatlog { background: rgba(0,0,0,.5); border-radius: 10px; padding: 6px 10px; font-size: 14px;
+    height: 110px; overflow-y: auto; margin-bottom: 6px; }
+  #chatrow { display: flex; gap: 6px; }
+  #chatrow input { flex: 1; font-size: 16px; padding: 8px; border-radius: 8px; border: none; }
+  #chatrow button, .actBtn { font-size: 16px; padding: 8px 14px; border-radius: 8px; border: none;
+    background: #2471a3; color: #fff; cursor: pointer; }
+  #actions { position: fixed; top: 8px; left: 8px; z-index: 10; display: flex; gap: 6px; flex-wrap: wrap; max-width: 55vw; }
+  .actBtn { background: #1a5276; }
+  #joy { position: fixed; bottom: 24px; left: 24px; z-index: 10; width: 120px; height: 120px;
+    border-radius: 50%; background: rgba(255,255,255,.15); border: 2px solid rgba(255,255,255,.4);
+    touch-action: none; }
+  #stick { position: absolute; width: 52px; height: 52px; border-radius: 50%;
+    background: rgba(255,255,255,.65); left: 34px; top: 34px; }
+</style>
+</head>
+<body>
+<div id="rotate">📱 دوّر جوالك بالعرض للعب</div>
+
+<div id="join">
+  <h1>🏙️ صنعاء رول بلاي</h1>
+  <p>الدخول بحساب بالبريد الإلكتروني فقط — وشوف اللاعبين الحقيقيين معك<br>الانضمام لأي فصيلة بطلب، ولازم رتبة عليا فيها تضيفك، وقائد كل فصيلة يُختار تلقائيًا كل 3 أشهر من المنضمين</p>
+  <div id="accountLine"></div>
+  <input id="email" type="email" placeholder="البريد الإلكتروني" maxlength="254" autocomplete="email">
+  <input id="name" placeholder="اسم اللاعب (للحساب الجديد)" maxlength="24" autocomplete="username">
+  <input id="password" type="password" placeholder="كلمة المرور" maxlength="72" autocomplete="current-password">
+  <select id="faction">
+    <option>مدني</option><option>شرطة</option><option>مرور</option><option>جيش</option><option>قوات خاصة</option>
+    <option>عصابة</option><option>وزارة الداخلية</option><option>ديوان الحاكم</option><option>سائقين</option><option>مستشفى</option><option>تمريض</option><option>ميكانيكي</option>
+  </select>
+  <div id="authError"></div>
+  <div class="row">
+    <button id="enter">تسجيل دخول والعب ▶</button>
+    <button id="registerBtn">إنشاء حساب والعب</button>
+  </div>
+  <button id="logoutBtn" hidden style="background:#555;font-size:15px;padding:8px 18px">تسجيل خروج</button>
+</div>
+
+<canvas id="game"></canvas>
+<div id="actions" hidden>
+  <select id="joinFaction" style="font-size:15px;padding:8px;border-radius:8px;border:none">
+    <option>شرطة</option><option>مرور</option><option>جيش</option><option>قوات خاصة</option>
+    <option>مستشفى</option><option>تمريض</option><option>ميكانيكي</option><option>عصابة</option><option>وزارة الداخلية</option>
+    <option>ديوان الحاكم</option><option>سائقين</option><option>مدني</option>
+  </select>
+  <button class="actBtn" id="joinBtn">📝 اطلب الانضمام</button>
+  <button class="actBtn" id="approveBtn" hidden>✅ اقبل طلب الانضمام</button>
+  <button class="actBtn" id="rejectBtn" hidden>❌ ارفض الطلب</button>
+  <button class="actBtn" id="promoteBtn">⬆️ رقِّ الأقرب في فصيلتي</button>
+  <button class="actBtn" id="healBtn">🩺 عالج/أنعش الأقرب (طبيب)</button>
+  <button class="actBtn" id="sellMedicineBtn">💊 بع علاجًا للأقرب (ممرض)</button>
+  <button class="actBtn" id="repairCarBtn">🔧 صلّح سيارة الأقرب (ميكانيكي) +فلوس +XP</button>
+  <button class="actBtn" id="shootBtn">🔫 أطلق على الأقرب</button>
+  <button class="actBtn" id="arrestBtn">⛓️ اعتقل الأقرب</button>
+  <button class="actBtn" id="fineBtn">🧾 خالف الأقرب</button>
+  <button class="actBtn" id="missionBtn">💰 مهمة فلوس</button>
+  <button class="actBtn" id="payDebtBtn">💳 ادفع ديني</button>
+  <button class="actBtn" id="micBtn">🎙️ امسك وتكلم (قريب)</button>
+  <button class="actBtn" id="radioBtn">📻 امسك وراديو فصيلتك</button>
+  <button class="actBtn" id="scopeBtn">💬 قريب</button>
+</div>
+<div id="hud" hidden><b>المتصلون الآن:</b><div id="plist"></div></div>
+<div id="chatbox" hidden>
+  <div id="chatlog"></div>
+  <div id="chatrow"><input id="chatin" placeholder="اكتب رسالة…" maxlength="200"><button id="send">إرسال</button></div>
+</div>
+<div id="joy" hidden><div id="stick"></div></div>
+
+<script>
+const WORLD = { w: 1600, h: 1000 };
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let ws, myId = null, players = new Map(), me = null;
+let myMission = null, chatScope = 'near', pingMs = null, voiceRange = 340, pendingJoinName = null;
+const keys = {}; let joyVec = { x: 0, y: 0 };
+
+function resize() { canvas.width = innerWidth; canvas.height = innerHeight; }
+addEventListener('resize', resize); resize();
+
+let myAccount = null;
+async function auth(path) {
+  const err = document.getElementById('authError'); err.textContent = '';
+  const username = document.getElementById('name').value.trim();
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const faction = document.getElementById('faction').value;
+  try {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, email, password, faction }) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data.ok) { err.textContent = data.error || 'ما تم الدخول، حاول مرة ثانية'; return; }
+    myAccount = data.account;
+    document.getElementById('faction').value = myAccount.faction || faction;
+    enterGame();
+  } catch (e) { err.textContent = 'ما وصلنا للخادم، حاول مرة ثانية'; }
+}
+document.getElementById('enter').onclick = () => myAccount && !document.getElementById('password').value ? enterGame() : auth('/api/login');
+document.getElementById('registerBtn').onclick = () => auth('/api/register');
+document.getElementById('logoutBtn').onclick = async () => {
+  await fetch('/api/logout', { method: 'POST' }).catch(() => {});
+  myAccount = null; location.reload();
+};
+fetch('/api/me').then(async r => {
+  if (!r.ok) return;
+  const data = await r.json(); myAccount = data.account;
+  document.getElementById('name').value = myAccount.username;
+  if (myAccount.email) document.getElementById('email').value = myAccount.email;
+  document.getElementById('faction').value = myAccount.faction || 'مدني';
+  document.getElementById('accountLine').textContent =
+    `✅ مسجل دخول: ${myAccount.username} · ${myAccount.money} ريال — اضغط «تسجيل دخول والعب»`;
+  document.getElementById('logoutBtn').hidden = false;
+}).catch(() => {});
+
+let pollId = null, polling = false;
+function gameSend(obj) {
+  if (polling && pollId) {
+    fetch('/api/game/send', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pollId, message: obj }) })
+      .then(r => r.json()).then(d => (d.messages || []).forEach(handleGameMessage)).catch(() => {});
+  } else if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
+}
+function handleGameMessage(m) {
+    if (m.type === 'welcome') {
+      myId = m.id; if (m.voiceRange) voiceRange = m.voiceRange;
+      document.getElementById('join').style.display = 'none';
+      for (const id of ['hud', 'chatbox', 'joy', 'actions'])
+        document.getElementById(id).hidden = false;
+      log('✅ دخلت اللعبة. تحرّك بعصا التحكم أو الأسهم.');
+    } else if (m.type === 'players') {
+      players = new Map(m.players.map(p => [p.id, p]));
+      me = players.get(myId) || me;
+      document.getElementById('plist').innerHTML =
+        m.players.map(p => `${p.faction === 'شرطة' ? '👮' : p.faction === 'مرور' ? '🚦' : p.faction === 'مستشفى' ? '🩺' : p.faction === 'تمريض' ? '💊' : p.faction === 'ميكانيكي' ? '🔧' : '🧑'} ${p.name} — ${p.faction}${p.rank ? ' · ' + p.rank : ''}${p.deadUntil > Date.now() ? ' 💀 ميت' : p.jailedUntil > Date.now() ? ' ⛓️ مسجون' : ''} · ⭐${p.level || 1}/${p.maxLevel || 50} · 🔧${Math.round(p.carCondition == null ? 100 : p.carCondition)}٪ · ❤️${p.health == null ? 100 : p.health} · ${p.money} ريال${p.debt ? ' · دين ' + p.debt : ''}`).join('<br>');
+    } else if (m.type === 'move') {
+      const p = players.get(m.id); if (p) { p.x = m.x; p.y = m.y; p.dir = m.dir; }
+    } else if (m.type === 'chat') {
+      log(m.scope === 'faction'
+        ? `📻 <b>${m.name}</b> (راديو ${m.faction}): ${m.text}`
+        : `💬 <b>${m.name}</b> (${m.faction}): ${m.text}`);
+    } else if (m.type === 'join') {
+      log(`➕ دخل ${m.player.name} (${m.player.faction})`);
+    } else if (m.type === 'leave') {
+      log(`➖ غادر ${m.name}`);
+    } else if (m.type === 'arrest') {
+      log(`⛓️ ${m.byName} اعتقل ${m.targetName} ونقله للسجن`);
+      const p = players.get(m.targetId); if (p) { p.x = m.x; p.y = m.y; p.jailedUntil = m.jailedUntil; }
+    } else if (m.type === 'release') {
+      log(`🔓 خرج ${m.name} من السجن`);
+    } else if (m.type === 'fine') {
+      log(`🧾 ${m.byName} (${m.byFaction}) خالف ${m.targetName}: ${m.amount} ريال — ${m.reason}`);
+    } else if (m.type === 'denied') {
+      log(`🚫 ${m.reason}`);
+    } else if (m.type === 'faction') {
+      log(`🔄 ${m.name} صار: ${m.faction}${m.rank ? ' — ' + m.rank : ''}`);
+      const p = players.get(m.id); if (p) { p.faction = m.faction; p.rank = m.rank; }
+    } else if (m.type === 'factionRequest') {
+      if (m.status === 'pending') log(`📝 ${m.reason}`);
+      else if (m.status === 'approved') log(`✅ قبلتك الرتبة العليا في ${m.faction} — رتبتك: ${m.rank}`);
+      else if (m.status === 'rejected') log(`❌ رفضت الرتبة العليا طلب انضمامك إلى ${m.faction}`);
+      else if (m.status === 'member') log(`أنت في ${m.faction} — رتبتك: ${m.rank}`);
+    } else if (m.type === 'factionJoinRequest') {
+      pendingJoinName = m.name;
+      document.getElementById('approveBtn').hidden = false;
+      document.getElementById('rejectBtn').hidden = false;
+      log(`📝 ${m.name} يطلب الانضمام إلى ${m.faction} — أنت رتبة عليا، اقبل أو ارفض من الأزرار فوق`);
+    } else if (m.type === 'factionLeader') {
+      log(`👑 قائد ${m.faction} الجديد تلقائيًا: ${m.leader} — ${m.rank} (يُختار القائد كل 3 أشهر من المنضمين)`);
+    } else if (m.type === 'promoted') {
+      log(`⬆️ ${m.by} رقّى ${m.name} إلى ${m.rank} في ${m.faction}`);
+    } else if (m.type === 'sellMedicine') {
+      log(`💊 ${m.byName} باع علاجًا لـ ${m.targetName} بـ ${m.price} ريال (+${m.amount} صحة — صارت ${m.health}، مخزون الممرض ${m.medicineStock})`);
+      const p = players.get(m.targetId); if (p) p.health = m.health;
+    } else if (m.type === 'repairCar') {
+      log(`🔧 ${m.byName} صلّح سيارة ${m.targetName} من ${m.before}٪ إلى 100٪ بـ ${m.fee} ريال و+${m.xpGain} XP (مستوى حسابه ${m.level}/${m.maxLevel})`);
+      const p = players.get(m.targetId); if (p) p.carCondition = 100;
+    } else if (m.type === 'heal') {
+      log(m.revived ? `🩺 ${m.byName} أنعش ${m.targetName} قبل ما ينتقل للمستشفى (صحته ${m.health})`
+                    : `🩺 ${m.byName} عالج ${m.targetName} (+${m.amount} صحة — صارت ${m.health})`);
+      const p = players.get(m.targetId); if (p) { p.health = m.health; if (m.revived) p.deadUntil = 0; }
+    } else if (m.type === 'shot') {
+      log(`🔫 ${m.byName} أطلق على ${m.targetName} — صحته ${m.health}`);
+      const p = players.get(m.targetId); if (p) p.health = m.health;
+    } else if (m.type === 'death') {
+      log(`💀 ${m.byName} قتل ${m.targetName} — الطبيب يقدر ينعشه خلال ${Math.round(m.deathMs / 1000)} ثوانٍ وإلا ينتقل للمستشفى`);
+      const p = players.get(m.targetId); if (p) { p.health = 0; p.deadUntil = m.deadUntil; }
+    } else if (m.type === 'respawn') {
+      log(m.inJail ? `⛓️ ${m.name} صحى في زنزانته، مدة سجنه باقية` : `🏥 ${m.name} انتقل للمستشفى وصحى بصحة كاملة`);
+      const p = players.get(m.id); if (p) { p.x = m.x; p.y = m.y; p.health = m.health; p.deadUntil = 0; }
+    } else if (m.type === 'voice') {
+      handleVoiceSignal(m);
+    } else if (m.type === 'talking') {
+      const p = players.get(m.id); if (p) p.talking = m.on;
+    } else if (m.type === 'mission') {
+      myMission = m.mission;
+      if (myMission) log(`💰 مهمة: ${myMission.title} — روح إلى ${myMission.at.label} وأنجز العمل في مكانه وتكسب ${myMission.reward} ريال`);
+      else log('🚫 أُلغيت المهمة');
+    } else if (m.type === 'missionComplete') {
+      myMission = null;
+      log(`✅ خلّصت المهمة وكسبت ${m.reward} ريال — مالك الآن ${m.money} ريال`);
+    } else if (m.type === 'debtPaid') {
+      log(m.paid > 0 ? `💳 دفعت ${m.paid} ريال من دينك — الباقي ${m.debt}` : 'ما عندك دين أو ما يكفي مالك');
+    } else if (m.type === 'pong') {
+      pingMs = Math.round(performance.now() - m.t);
+    }
+}
+async function startPolling(faction) {
+  if (polling) return; polling = true;
+  try {
+    const r = await fetch('/api/game/connect', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ faction }) });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || 'connect failed');
+    pollId = d.pollId;
+    (d.messages || []).forEach(handleGameMessage);
+    setInterval(async () => {
+      try {
+        const pr = await fetch('/api/game/poll?pollId=' + encodeURIComponent(pollId));
+        const pd = await pr.json();
+        (pd.messages || []).forEach(handleGameMessage);
+      } catch (e) {}
+    }, 400);
+  } catch (e) {
+    document.getElementById('authError').textContent = 'ما قدرنا ندخل اللعبة، حاول مرة ثانية';
+  }
+}
+function enterGame() {
+  const faction = document.getElementById('faction').value;
+  let welcomed = false;
+  try {
+    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  } catch (e) { startPolling(faction); return; }
+  const fallback = setTimeout(() => { if (!welcomed) { try { ws.close(); } catch (e) {} startPolling(faction); } }, 3500);
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'join', faction }));
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'welcome') { welcomed = true; clearTimeout(fallback); }
+    handleGameMessage(m);
+  };
+  ws.onerror = () => { if (!welcomed) { clearTimeout(fallback); startPolling(faction); } };
+  ws.onclose = () => { if (welcomed && !polling) log('⚠️ انقطع الاتصال بالخادم'); };
+}
+
+function log(html) {
+  const el = document.getElementById('chatlog');
+  el.innerHTML += html + '<br>'; el.scrollTop = el.scrollHeight;
+}
+function sendChat() {
+  const inp = document.getElementById('chatin');
+  if (inp.value.trim()) gameSend({ type: 'chat', text: inp.value.trim(), scope: chatScope });
+  inp.value = '';
+}
+document.getElementById('send').onclick = sendChat;
+document.getElementById('chatin').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
+document.getElementById('joinBtn').onclick = () =>
+  gameSend({ type: 'faction', faction: document.getElementById('joinFaction').value });
+document.getElementById('approveBtn').onclick = (e) => {
+  if (pendingJoinName) gameSend({ type: 'factionApprove', name: pendingJoinName });
+  pendingJoinName = null; e.target.hidden = true; document.getElementById('rejectBtn').hidden = true;
+};
+document.getElementById('rejectBtn').onclick = (e) => {
+  if (pendingJoinName) gameSend({ type: 'factionReject', name: pendingJoinName });
+  pendingJoinName = null; e.target.hidden = true; document.getElementById('approveBtn').hidden = true;
+};
+document.getElementById('promoteBtn').onclick = () => {
+  if (!me) return;
+  let best = null, bd = Infinity;
+  for (const p of players.values()) {
+    if (p.id === myId || p.faction !== me.faction) continue;
+    const d = Math.hypot(p.x - me.x, p.y - me.y);
+    if (d < bd) { bd = d; best = p; }
+  }
+  if (best) gameSend({ type: 'promote', name: best.name });
+  else log('ما فيه أحد من فصيلتك قريب ترقّيه');
+};
+document.getElementById('healBtn').onclick = () => gameSend({ type: 'heal' });
+document.getElementById('sellMedicineBtn').onclick = () => gameSend({ type: 'sellMedicine' });
+document.getElementById('repairCarBtn').onclick = () => gameSend({ type: 'repairCar' });
+document.getElementById('shootBtn').onclick = () => gameSend({ type: 'shoot' });
+document.getElementById('arrestBtn').onclick = () => gameSend({ type: 'arrest' });
+document.getElementById('fineBtn').onclick = () => gameSend({ type: 'fine', amount: 5000, reason: 'مخالفة مرور' });
+
+document.getElementById('missionBtn').onclick = () =>
+  gameSend(myMission ? { type: 'missionCancel' } : { type: 'mission' });
+document.getElementById('payDebtBtn').onclick = () => gameSend({ type: 'payDebt' });
+document.getElementById('scopeBtn').onclick = (e) => {
+  chatScope = chatScope === 'near' ? 'faction' : 'near';
+  e.target.textContent = chatScope === 'near' ? '💬 قريب' : '📻 راديو الفصيلة';
+  document.getElementById('chatin').placeholder =
+    chatScope === 'near' ? 'اكتب للقريبين منك…' : 'اكتب في راديو فصيلتك…';
+};
+setInterval(() => { if (myId !== null) gameSend({ type: 'ping', t: performance.now() }); }, 4000);
+
+// --- ميكروفون قرباني (WebRTC): امسك الزر وتكلم، يسمعك القريبون فقط ---
+let micStream = null, micOn = false;
+const peers = new Map(); // id -> {pc, audio}
+async function ensureMic() {
+  if (micStream) return true;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    log('🎙️ الميكروفون يحتاج اتصالًا آمنًا HTTPS (أو localhost)'); return false;
+  }
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    micStream.getAudioTracks().forEach(t => t.enabled = false);
+    return true;
+  } catch (e) { log('🎙️ ما سمحت بالميكروفون'); return false; }
+}
+let radioOn = false;
+function peerFor(id, scope) {
+  let rec = peers.get(id);
+  if (rec) return rec;
+  const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+  const audio = new Audio(); audio.autoplay = true;
+  rec = { pc, audio, scope: scope || 'near' }; peers.set(id, rec);
+  if (micStream) micStream.getTracks().forEach(t => pc.addTrack(t, micStream));
+  pc.ontrack = (e) => { audio.srcObject = e.streams[0]; };
+  pc.onicecandidate = (e) => {
+    if (e.candidate) gameSend({ type: 'voice', to: id, kind: 'ice', scope: rec.scope, data: e.candidate });
+  };
+  return rec;
+}
+async function callNearby() {
+  if (!me) return;
+  for (const p of players.values()) {
+    if (p.id === myId || peers.has(p.id)) continue;
+    if (Math.hypot(p.x - me.x, p.y - me.y) > voiceRange) continue;
+    if (myId > p.id) continue; // الأصغر معرفًا يبدأ الاتصال حتى لا يتضارب العرضان
+    const rec = peerFor(p.id, 'near');
+    const offer = await rec.pc.createOffer();
+    await rec.pc.setLocalDescription(offer);
+    gameSend({ type: 'voice', to: p.id, kind: 'offer', scope: 'near', data: rec.pc.localDescription });
+  }
+}
+// راديو الفصيلة: الصوت يسمعه كل أعضاء فصيلته في قناتها مهما بعدوا
+async function callFaction() {
+  if (!me || !me.faction || me.faction === 'مدني') return;
+  for (const p of players.values()) {
+    if (p.id === myId || p.faction !== me.faction || peers.has(p.id)) continue;
+    if (myId > p.id) continue;
+    const rec = peerFor(p.id, 'faction');
+    const offer = await rec.pc.createOffer();
+    await rec.pc.setLocalDescription(offer);
+    gameSend({ type: 'voice', to: p.id, kind: 'offer', scope: 'faction', data: rec.pc.localDescription });
+  }
+}
+async function handleVoiceSignal(m) {
+  try {
+    if (m.kind === 'offer') {
+      const rec = peerFor(m.from, m.scope);
+      await rec.pc.setRemoteDescription(m.data);
+      const answer = await rec.pc.createAnswer();
+      await rec.pc.setLocalDescription(answer);
+      gameSend({ type: 'voice', to: m.from, kind: 'answer', scope: m.scope, data: rec.pc.localDescription });
+    } else if (m.kind === 'answer') {
+      const rec = peers.get(m.from);
+      if (rec) await rec.pc.setRemoteDescription(m.data);
+    } else if (m.kind === 'ice') {
+      const rec = peers.get(m.from);
+      if (rec && m.data) await rec.pc.addIceCandidate(m.data).catch(() => {});
+    } else if (m.kind === 'bye') {
+      const rec = peers.get(m.from);
+      if (rec) { rec.pc.close(); peers.delete(m.from); }
+    }
+  } catch (e) { /* إشارة صوت فاشلة لا توقف اللعب */ }
+}
+// مستوى الصوت يضعف مع البعد، والبعيد ينقطع
+setInterval(() => {
+  if (!me) return;
+  for (const [id, rec] of [...peers]) {
+    const p = players.get(id);
+    if (!p) { rec.pc.close(); peers.delete(id); continue; }
+    const d = Math.hypot(p.x - me.x, p.y - me.y);
+    if (rec.scope === 'faction') { rec.audio.volume = 1; continue; }
+    rec.audio.volume = Math.max(0, Math.min(1, 1 - d / voiceRange));
+    if (d > voiceRange * 1.6) { rec.pc.close(); peers.delete(id); }
+  }
+  if (micOn) callNearby();
+  if (radioOn) callFaction();
+}, 600);
+const micBtn = document.getElementById('micBtn');
+async function micPress(e) {
+  e.preventDefault();
+  if (!(await ensureMic())) return;
+  micOn = true;
+  micStream.getAudioTracks().forEach(t => t.enabled = true);
+  micBtn.textContent = '🎙️ تتكلم الآن…';
+  gameSend({ type: 'talking', on: true });
+  callNearby();
+}
+function micRelease() {
+  if (!micOn) return;
+  micOn = false;
+  if (micStream) micStream.getAudioTracks().forEach(t => t.enabled = false);
+  micBtn.textContent = '🎙️ امسك وتكلم';
+  gameSend({ type: 'talking', on: false });
+}
+micBtn.addEventListener('pointerdown', micPress);
+addEventListener('pointerup', micRelease);
+micBtn.addEventListener('pointerleave', micRelease);
+const radioBtn = document.getElementById('radioBtn');
+async function radioPress(e) {
+  e.preventDefault();
+  if (!me || !me.faction || me.faction === 'مدني') { log('📻 انضم لفصيلة أولًا لتفتح قناة راديو فصيلتك'); return; }
+  if (!(await ensureMic())) return;
+  radioOn = true;
+  micStream.getAudioTracks().forEach(tr => tr.enabled = true);
+  radioBtn.textContent = '📻 راديو ' + me.faction + ' يعمل…';
+  gameSend({ type: 'talking', on: true });
+  callFaction();
+}
+function radioRelease() {
+  if (!radioOn) return;
+  radioOn = false;
+  if (!micOn && micStream) micStream.getAudioTracks().forEach(tr => tr.enabled = false);
+  radioBtn.textContent = '📻 امسك وراديو فصيلتك';
+  gameSend({ type: 'talking', on: false });
+}
+radioBtn.addEventListener('pointerdown', radioPress);
+addEventListener('pointerup', radioRelease);
+radioBtn.addEventListener('pointerleave', radioRelease);
+
+addEventListener('keydown', e => keys[e.key] = true);
+addEventListener('keyup', e => keys[e.key] = false);
+
+// عصا تحكم لمس
+const joy = document.getElementById('joy'), stick = document.getElementById('stick');
+let joyId = null;
+joy.addEventListener('pointerdown', e => { joyId = e.pointerId; joy.setPointerCapture(joyId); moveJoy(e); });
+joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) moveJoy(e); });
+joy.addEventListener('pointerup', () => { joyId = null; joyVec = { x: 0, y: 0 }; stick.style.left = '34px'; stick.style.top = '34px'; });
+function moveJoy(e) {
+  const r = joy.getBoundingClientRect();
+  let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const d = Math.hypot(dx, dy), max = 40;
+  if (d > max) { dx *= max / d; dy *= max / d; }
+  stick.style.left = (34 + dx) + 'px'; stick.style.top = (34 + dy) + 'px';
+  joyVec = { x: dx / max, y: dy / max };
+}
+
+// مدينة صنعاء مبسطة: طرق واسعة، باب اليمن، مقر شرطة، جبال، ميناء ومطار كمعالم
+const buildings = [];
+for (let i = 0; i < 46; i++) {
+  const bx = 90 + (i * 173) % 1420, by = 90 + (i * 211) % 760;
+  if (Math.abs(by - 500) < 85 || Math.abs(bx - 800) < 85) continue;
+  buildings.push({ x: bx, y: by, w: 64, h: 64, c: ['#a9744f', '#8d6e63', '#b08968', '#97795d'][i % 4] });
+}
+function draw() {
+  requestAnimationFrame(draw);
+  const sx = canvas.width / WORLD.w, sy = canvas.height / WORLD.h, s = Math.min(sx, sy);
+  const ox = (canvas.width - WORLD.w * s) / 2, oy = (canvas.height - WORLD.h * s) / 2;
+  ctx.fillStyle = '#241a10'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.save(); ctx.translate(ox, oy); ctx.scale(s, s);
+  // أرض وجبال
+  ctx.fillStyle = '#c2a878'; ctx.fillRect(0, 0, WORLD.w, WORLD.h);
+  ctx.fillStyle = '#7d6a55';
+  for (let i = 0; i < 9; i++) {
+    const mx = i * 200;
+    ctx.beginPath(); ctx.moveTo(mx, 90); ctx.lineTo(mx + 100, 0); ctx.lineTo(mx + 200, 90); ctx.fill();
+  }
+  // طرق واسعة
+  ctx.fillStyle = '#3d3d3d';
+  ctx.fillRect(0, 455, WORLD.w, 90); ctx.fillRect(755, 0, 90, WORLD.h);
+  ctx.fillRect(0, 180, WORLD.w, 56); ctx.fillRect(0, 770, WORLD.w, 56);
+  ctx.strokeStyle = '#f7dc6f'; ctx.lineWidth = 4; ctx.setLineDash([26, 22]);
+  ctx.beginPath(); ctx.moveTo(0, 500); ctx.lineTo(WORLD.w, 500); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(800, 0); ctx.lineTo(800, WORLD.h); ctx.stroke();
+  ctx.setLineDash([]);
+  // مباني صنعانية
+  for (const b of buildings) {
+    ctx.fillStyle = b.c; ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = '#fff8e7';
+    for (let wy = 0; wy < 3; wy++) for (let wx = 0; wx < 3; wx++)
+      ctx.fillRect(b.x + 8 + wx * 20, b.y + 8 + wy * 20, 9, 12);
+  }
+  // معالم
+  label(800, 430, '🚪 باب اليمن');
+  label(230, 640, '👮 مقر الشرطة والسجن');
+  ctx.fillStyle = '#1a5276'; ctx.fillRect(150, 650, 170, 90);
+  label(1350, 640, '⚓ الميناء'); label(1350, 300, '✈️ المطار');
+  label(230, 300, '🏛️ ديوان الحاكم'); label(1120, 300, '🏥 المستشفى');
+  // علامة المهمة
+  if (myMission && me) {
+    const g = myMission.at || myMission.to;
+    ctx.beginPath(); ctx.arc(g.x, g.y, 46 + Math.sin(Date.now() / 300) * 8, 0, Math.PI * 2);
+    ctx.strokeStyle = '#2ecc71'; ctx.lineWidth = 6; ctx.stroke();
+    label(g.x, g.y - 62, '🎯 اعمل هنا: ' + g.label);
+  }
+  // لاعبون حقيقيون
+  for (const p of players.values()) {
+    ctx.beginPath(); ctx.arc(p.x, p.y, 17, 0, Math.PI * 2);
+    ctx.fillStyle = p.color; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = p.id === myId ? '#fff' : '#222'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x, p.y - 20, 10, 0, Math.PI * 2);
+    ctx.fillStyle = '#f0c8a0'; ctx.fill(); ctx.stroke();
+    ctx.font = 'bold 17px system-ui'; ctx.textAlign = 'center';
+    // اسم الشخصية فوق رأسها حتى يعرفها اللاعبون (كل لاعب حقيقي)
+    const label = `${p.name}${p.talking ? ' 🎙️' : ''}`;
+    const sub = `${p.faction}${p.rank ? ' · ' + p.rank : ''}`;
+    ctx.font = 'bold 15px sans-serif';
+    const tw = Math.max(ctx.measureText(label).width, ctx.measureText(sub).width) + 18;
+    ctx.fillStyle = 'rgba(16,24,32,0.72)';
+    ctx.beginPath(); ctx.roundRect(p.x - tw / 2, p.y - 64, tw, 36, 10); ctx.fill();
+    ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.fillText(label, p.x, p.y - 46);
+    ctx.font = '12px sans-serif'; ctx.fillStyle = '#ffe08a';
+    ctx.fillText(sub, p.x, p.y - 32);
+  }
+  ctx.restore();
+}
+function label(x, y, text) {
+  ctx.font = 'bold 21px system-ui'; ctx.textAlign = 'center';
+  ctx.fillStyle = '#000'; ctx.fillText(text, x + 1, y + 1);
+  ctx.fillStyle = '#fff'; ctx.fillText(text, x, y);
+}
+draw();
+
+// حركة وإرسالها للخادم
+setInterval(() => {
+  if (!me || (!polling && (!ws || ws.readyState !== 1))) return;
+  let dx = joyVec.x, dy = joyVec.y;
+  if (keys['ArrowLeft'] || keys['a']) dx -= 1;
+  if (keys['ArrowRight'] || keys['d']) dx += 1;
+  if (keys['ArrowUp'] || keys['w']) dy -= 1;
+  if (keys['ArrowDown'] || keys['s']) dy += 1;
+  if (myMission) {
+    const g = myMission.at || myMission.to;
+    if (Math.hypot(me.x - g.x, me.y - g.y) <= 70 && !me._missionSent) {
+      me._missionSent = true;
+      gameSend({ type: 'missionDone' });
+      setTimeout(() => { me._missionSent = false; }, 2500);
+    }
+  }
+  if (!dx && !dy) return;
+  const d = Math.hypot(dx, dy), speed = (keys['Shift'] ? 8 : 5);
+  me.x = Math.max(20, Math.min(WORLD.w - 20, me.x + dx / d * speed));
+  me.y = Math.max(20, Math.min(WORLD.h - 20, me.y + dy / d * speed));
+  me.dir = Math.atan2(dy, dx);
+  gameSend({ type: 'move', x: me.x, y: me.y, dir: me.dir, state: keys['Shift'] ? 'run' : 'walk' });
+}, 50);
+</script>
+</body>
+</html>
