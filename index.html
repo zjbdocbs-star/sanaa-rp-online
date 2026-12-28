@@ -76,6 +76,12 @@
     <input id="name" placeholder="اسم اللاعب (للحساب الجديد)" maxlength="24" autocomplete="username">
   </div>
   <div class="row">
+    <select id="country" aria-label="الدولة / Country"></select>
+    <select id="language" aria-label="اللغة / Language">
+      <option value="ar">🇸🇦 العربية</option><option value="en">🇬🇧 English</option>
+    </select>
+  </div>
+  <div class="row">
     <input id="password" type="password" placeholder="كلمة المرور" maxlength="72" autocomplete="current-password">
     <select id="faction">
       <option>مدني</option><option>شرطة</option><option>مرور</option><option>جيش</option><option>قوات خاصة</option>
@@ -106,7 +112,7 @@
   <button class="actBtn" id="repairCarBtn">🔧 صلّح سيارة الأقرب (ميكانيكي) +فلوس +XP</button>
   <button class="actBtn" id="shootBtn">🔫 أطلق على الأقرب</button>
   <button class="actBtn" id="arrestBtn">⛓️ اعتقل الأقرب</button>
-  <button class="actBtn" id="fineBtn">🧾 خالف الأقرب</button>
+  <button class="actBtn" id="fineBtn">🧾 مخالفة سرعة فوق 80 — فلوس فقط مو سجن</button>
   <button class="actBtn" id="missionBtn">💰 مهمة فلوس</button>
   <button class="actBtn" id="payDebtBtn">💳 ادفع ديني</button>
   <button class="actBtn" id="micBtn">🎙️ امسك وتكلم (قريب)</button>
@@ -132,6 +138,34 @@ const keys = {}; let joyVec = { x: 0, y: 0 };
 function resize() { canvas.width = innerWidth; canvas.height = innerHeight; }
 addEventListener('resize', resize); resize();
 
+// 1.124.0 global: country + Arabic/English UI, name + country above head
+const COUNTRIES = [['YE','اليمن','Yemen','🇾🇪'],['SA','السعودية','Saudi Arabia','🇸🇦'],['EG','مصر','Egypt','🇪🇬'],['JO','الأردن','Jordan','🇯🇴'],['IQ','العراق','Iraq','🇮🇶'],['SY','سوريا','Syria','🇸🇾'],['PS','فلسطين','Palestine','🇵🇸'],['LB','لبنان','Lebanon','🇱🇧'],['KW','الكويت','Kuwait','🇰🇼'],['QA','قطر','Qatar','🇶🇦'],['AE','الإمارات','UAE','🇦🇪'],['OM','عُمان','Oman','🇴🇲'],['BH','البحرين','Bahrain','🇧🇭'],['MA','المغرب','Morocco','🇲🇦'],['DZ','الجزائر','Algeria','🇩🇿'],['TN','تونس','Tunisia','🇹🇳'],['LY','ليبيا','Libya','🇱🇾'],['SD','السودان','Sudan','🇸🇩'],['TR','تركيا','Turkey','🇹🇷'],['US','أمريكا','USA','🇺🇸'],['GB','بريطانيا','UK','🇬🇧'],['DE','ألمانيا','Germany','🇩🇪'],['FR','فرنسا','France','🇫🇷'],['IN','الهند','India','🇮🇳'],['PK','باكستان','Pakistan','🇵🇰'],['ID','إندونيسيا','Indonesia','🇮🇩'],['MY','ماليزيا','Malaysia','🇲🇾'],['CN','الصين','China','🇨🇳'],['JP','اليابان','Japan','🇯🇵'],['BR','البرازيل','Brazil','🇧🇷'],['XX','أخرى','Other','🌍']];
+let lang = localStorage.getItem('sanaaLang') || 'ar';
+function fillCountries() {
+  const sel = document.getElementById('country'); const cur = sel.value || localStorage.getItem('sanaaCountry') || 'YE';
+  sel.innerHTML = COUNTRIES.map(c => `<option value="${c[0]}">${c[3]} ${lang === 'en' ? c[2] : c[1]}</option>`).join('');
+  sel.value = COUNTRIES.some(c => c[0] === cur) ? cur : 'YE';
+}
+function applyLang() {
+  document.documentElement.lang = lang; document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';
+  document.title = lang === 'en' ? 'Sanaa RP — Online' : 'صنعاء رول بلاي — أونلاين';
+  document.querySelector('#join h1').textContent = lang === 'en' ? '🏙️ Sanaa Roleplay' : '🏙️ صنعاء رول بلاي';
+  document.querySelector('#join p').innerHTML = lang === 'en'
+    ? 'Players from every country play together in Sanaa — email account only<br>Joining a faction needs approval from a high rank; a leader is chosen automatically every 3 months'
+    : 'لاعبون من كل العالم يلعبون معًا في صنعاء — الدخول بحساب بالبريد الإلكتروني فقط<br>الانضمام لأي فصيلة بطلب، ولازم رتبة عليا فيها تضيفك، وقائد كل فصيلة يُختار تلقائيًا كل 3 أشهر من المنضمين';
+  document.getElementById('email').placeholder = lang === 'en' ? 'Email' : 'البريد الإلكتروني';
+  document.getElementById('name').placeholder = lang === 'en' ? 'Player name (new account)' : 'اسم اللاعب (للحساب الجديد)';
+  document.getElementById('password').placeholder = lang === 'en' ? 'Password' : 'كلمة المرور';
+  document.getElementById('enter').textContent = lang === 'en' ? 'Log in & Play ▶' : 'تسجيل دخول والعب ▶';
+  document.getElementById('registerBtn').textContent = lang === 'en' ? 'Create account & Play' : 'إنشاء حساب والعب';
+  document.getElementById('logoutBtn').textContent = lang === 'en' ? 'Log out' : 'تسجيل خروج';
+  document.getElementById('rotate').textContent = lang === 'en' ? '📱 Rotate your phone to landscape' : '📱 دوّر جوالك بالعرض للعب';
+  document.querySelector('#hud b').textContent = lang === 'en' ? 'Online now:' : 'المتصلون الآن:';
+  document.getElementById('language').value = lang; fillCountries();
+}
+document.getElementById('language').onchange = e => { lang = e.target.value; localStorage.setItem('sanaaLang', lang); applyLang(); };
+document.getElementById('country').onchange = e => localStorage.setItem('sanaaCountry', e.target.value);
+applyLang();
 let myAccount = null;
 async function auth(path) {
   const err = document.getElementById('authError'); err.textContent = '';
@@ -141,7 +175,7 @@ async function auth(path) {
   const faction = document.getElementById('faction').value;
   try {
     const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, email, password, faction }) });
+      body: JSON.stringify({ username, email, password, faction, country: document.getElementById('country').value, language: document.getElementById('language').value }) });
     const data = await r.json().catch(() => ({}));
     if (!r.ok || !data.ok) { err.textContent = data.error || 'ما تم الدخول، حاول مرة ثانية'; return; }
     myAccount = data.account;
@@ -161,6 +195,8 @@ fetch('/api/me').then(async r => {
   document.getElementById('name').value = myAccount.username;
   if (myAccount.email) document.getElementById('email').value = myAccount.email;
   document.getElementById('faction').value = myAccount.faction || 'مدني';
+  if (myAccount.country) document.getElementById('country').value = myAccount.country;
+  if (myAccount.language) { lang = myAccount.language; applyLang(); if (myAccount.country) document.getElementById('country').value = myAccount.country; }
   document.getElementById('accountLine').textContent =
     `✅ مسجل دخول: ${myAccount.username} · ${myAccount.money} ريال — اضغط «تسجيل دخول والعب»`;
   document.getElementById('logoutBtn').hidden = false;
@@ -185,7 +221,7 @@ function handleGameMessage(m) {
       players = new Map(m.players.map(p => [p.id, p]));
       me = players.get(myId) || me;
       document.getElementById('plist').innerHTML =
-        m.players.map(p => `${p.faction === 'شرطة' ? '👮' : p.faction === 'مرور' ? '🚦' : p.faction === 'مستشفى' ? '🩺' : p.faction === 'تمريض' ? '💊' : p.faction === 'ميكانيكي' ? '🔧' : '🧑'} ${p.name} — ${p.faction}${p.rank ? ' · ' + p.rank : ''}${p.deadUntil > Date.now() ? ' 💀 ميت' : p.jailedUntil > Date.now() ? ' ⛓️ مسجون' : ''} · ⭐${p.level || 1}/${p.maxLevel || 50} · 🔧${Math.round(p.carCondition == null ? 100 : p.carCondition)}٪ · ❤️${p.health == null ? 100 : p.health} · ${p.money} ريال${p.debt ? ' · دين ' + p.debt : ''}`).join('<br>');
+        m.players.map(p => `${p.faction === 'شرطة' ? '👮' : p.faction === 'مرور' ? '🚦' : p.faction === 'مستشفى' ? '🩺' : p.faction === 'تمريض' ? '💊' : p.faction === 'ميكانيكي' ? '🔧' : '🧑'} ${p.name} ${p.countryFlag || ''} ${lang === 'en' ? (p.countryEn || '') : (p.countryAr || '')} — ${p.faction}${p.rank ? ' · ' + p.rank : ''}${p.deadUntil > Date.now() ? ' 💀 ميت' : p.jailedUntil > Date.now() ? ' ⛓️ مسجون' : ''} · ⭐${p.level || 1}/${p.maxLevel || 50} · 🔧${Math.round(p.carCondition == null ? 100 : p.carCondition)}٪ · ❤️${p.health == null ? 100 : p.health} · ${p.money} ريال${p.debt ? ' · دين ' + p.debt : ''}`).join('<br>');
     } else if (m.type === 'move') {
       const p = players.get(m.id); if (p) { p.x = m.x; p.y = m.y; p.dir = m.dir; }
     } else if (m.type === 'chat') {
@@ -202,7 +238,7 @@ function handleGameMessage(m) {
     } else if (m.type === 'release') {
       log(`🔓 خرج ${m.name} من السجن`);
     } else if (m.type === 'fine') {
-      log(`🧾 ${m.byName} (${m.byFaction}) خالف ${m.targetName}: ${m.amount} ريال — ${m.reason}`);
+      log(`🧾 ${m.byName} (${m.byFaction}) خالف ${m.targetName}: ${m.amount} ريال — ${m.reason}${m.speeding ? ' (فلوس فقط مو سجن)' : ''}`);
     } else if (m.type === 'denied') {
       log(`🚫 ${m.reason}`);
     } else if (m.type === 'faction') {
@@ -332,7 +368,7 @@ document.getElementById('sellMedicineBtn').onclick = () => gameSend({ type: 'sel
 document.getElementById('repairCarBtn').onclick = () => gameSend({ type: 'repairCar' });
 document.getElementById('shootBtn').onclick = () => gameSend({ type: 'shoot' });
 document.getElementById('arrestBtn').onclick = () => gameSend({ type: 'arrest' });
-document.getElementById('fineBtn').onclick = () => gameSend({ type: 'fine', amount: 5000, reason: 'مخالفة مرور' });
+document.getElementById('fineBtn').onclick = () => gameSend({ type: 'fine', amount: 5000, speedKmh: 81, reason: 'تجاوز سرعة 80 كم/س — مخالفة فلوس فقط مو سجن' });
 
 document.getElementById('missionBtn').onclick = () =>
   gameSend(myMission ? { type: 'missionCancel' } : { type: 'mission' });
@@ -549,7 +585,7 @@ function draw() {
     ctx.font = 'bold 17px system-ui'; ctx.textAlign = 'center';
     // اسم الشخصية فوق رأسها حتى يعرفها اللاعبون (كل لاعب حقيقي)
     const label = `${p.name}${p.talking ? ' 🎙️' : ''}`;
-    const sub = `${p.faction}${p.rank ? ' · ' + p.rank : ''}`;
+    const sub = `${p.countryFlag || ''} ${lang === 'en' ? (p.countryEn || '') : (p.countryAr || '')} · ${p.faction}${p.rank ? ' · ' + p.rank : ''}`;
     ctx.font = 'bold 15px sans-serif';
     const tw = Math.max(ctx.measureText(label).width, ctx.measureText(sub).width) + 18;
     ctx.fillStyle = 'rgba(16,24,32,0.72)';

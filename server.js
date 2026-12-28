@@ -9,6 +9,24 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 8765;
 const HOST = process.env.HOST || '0.0.0.0';
 const WORLD = { w: 1600, h: 1000 };
+// 1.124.0 Mohammed: "خلي العبه تكون علميه" (عالمية) — players
+// from every country join Sanaa online; country + language are
+// chosen at entry, saved on the account, and shown with the name
+// above every real player's head. No fake players.
+const COUNTRIES = [
+  ['YE','اليمن','Yemen','🇾🇪'],['SA','السعودية','Saudi Arabia','🇸🇦'],['EG','مصر','Egypt','🇪🇬'],
+  ['JO','الأردن','Jordan','🇯🇴'],['IQ','العراق','Iraq','🇮🇶'],['SY','سوريا','Syria','🇸🇾'],
+  ['PS','فلسطين','Palestine','🇵🇸'],['LB','لبنان','Lebanon','🇱🇧'],['KW','الكويت','Kuwait','🇰🇼'],
+  ['QA','قطر','Qatar','🇶🇦'],['AE','الإمارات','UAE','🇦🇪'],['OM','عُمان','Oman','🇴🇲'],
+  ['BH','البحرين','Bahrain','🇧🇭'],['MA','المغرب','Morocco','🇲🇦'],['DZ','الجزائر','Algeria','🇩🇿'],
+  ['TN','تونس','Tunisia','🇹🇳'],['LY','ليبيا','Libya','🇱🇾'],['SD','السودان','Sudan','🇸🇩'],
+  ['TR','تركيا','Turkey','🇹🇷'],['US','أمريكا','USA','🇺🇸'],['GB','بريطانيا','UK','🇬🇧'],
+  ['DE','ألمانيا','Germany','🇩🇪'],['FR','فرنسا','France','🇫🇷'],['IN','الهند','India','🇮🇳'],
+  ['PK','باكستان','Pakistan','🇵🇰'],['ID','إندونيسيا','Indonesia','🇮🇩'],['MY','ماليزيا','Malaysia','🇲🇾'],
+  ['CN','الصين','China','🇨🇳'],['JP','اليابان','Japan','🇯🇵'],['BR','البرازيل','Brazil','🇧🇷'],
+  ['XX','أخرى','Other','🌍']];
+function countryOf(code) { return COUNTRIES.find(c => c[0] === String(code || '').toUpperCase()) || COUNTRIES[0]; }
+function cleanLang(v) { return v === 'en' ? 'en' : 'ar'; }
 const FACTIONS = ['مدني', 'شرطة', 'مرور', 'جيش', 'قوات خاصة', 'عصابة', 'وزارة الداخلية', 'ديوان الحاكم', 'سائقين', 'مستشفى', 'تمريض', 'ميكانيكي'];
 // 1.114.0 Mohammed: "لا أحد يقدر ينضم ال أي فصيله لزم ارتبه
 // العليا تضيفه" (online only) + ranks to جنرال/قائد. Server-
@@ -82,6 +100,21 @@ function factionHasLeader(faction) {
   return Object.values(accounts).some(a => a.faction === faction && rankOf(a, faction) >= 3);
 }
 const JAIL_MS = Math.max(1000, Number(process.env.JAIL_MS) || 120000);
+// Mohammed: "الغي السجن علا اسرعه" + "تعدي سرعت80سوي مخلفه مو سجن"
+// — over 80 كم/س is a MONEY fine only, never jail.
+const SPEED_LIMIT_KMH = 80;
+function isSpeedingCase(msg) {
+  const kmh = Number(msg && msg.speedKmh);
+  const reason = String((msg && msg.reason) || '');
+  return (Number.isFinite(kmh) && kmh > SPEED_LIMIT_KMH)
+    || /سرعة|speed/i.test(reason);
+}
+function speedingFine(msg) {
+  const kmh = Number(msg && msg.speedKmh);
+  if (Number.isFinite(kmh) && kmh > SPEED_LIMIT_KMH)
+    return 300 + Math.round(kmh - SPEED_LIMIT_KMH) * 20;
+  return Math.round(clamp(msg && msg.amount, 100, 50000)) || 5000;
+}
 const JAIL = { x: 230, y: 700 };
 const HOSPITAL = { x: 1120, y: 300 };
 // Mohammed: "إدا شخص قتلني سوي مده 10ثوني وا انطقل ال المشفا"
@@ -277,7 +310,7 @@ function startSession(req, res, usernameKeyValue) {
   res.setHeader('Set-Cookie', sessionCookie(req, token, Math.floor(SESSION_MS / 1000)));
 }
 function publicAccount(a) {
-  return { username: a.username, email: a.email || null, faction: a.faction,
+  return { username: a.username, email: a.email || null, faction: a.faction, country: countryOf(a.country)[0], language: cleanLang(a.language),
     rank: rankName(a, a.faction), abilities: rankAbilities(a, a.faction), rankXp: a.rankXp || {}, joinRequest: a.joinRequest || null,
     factionLeader: (factionState.factions[a.faction] || {}).leader || null,
     nextLeaderElectionAt: (factionState.factions[a.faction] || {}).nextElectionAt || null,
@@ -334,7 +367,7 @@ async function handleAuth(req, res, pathname) {
       const key = usernameKey(username);
       if (accounts[key]) return sendJson(res, 409, { ok: false, error: 'اسم اللاعب موجود، سجّل دخول أو اختر اسمًا ثانيًا' });
       if (accountByEmail(email)) return sendJson(res, 409, { ok: false, error: 'هذا البريد مسجل أصلًا، سجّل دخول به' });
-      accounts[key] = { username, email, password: await makePasswordRecord(password),
+      accounts[key] = { username, email, country: countryOf(body.country)[0], language: cleanLang(body.language), password: await makePasswordRecord(password),
         faction: 'مدني', rankXp: {}, joinRequest: null,
         money: 20000, debt: 0, fines: 0, medicineStock: 0, medicineSold: 0, xp: 0, carCondition: 100, carsRepaired: 0, repairEarned: 0, repairXpEarned: 0, createdAt: new Date().toISOString() };
       saveAccounts(); startSession(req, res, key);
@@ -346,6 +379,9 @@ async function handleAuth(req, res, pathname) {
     if (!a || !(await verifyPassword(password, a.password)))
       return sendJson(res, 401, { ok: false, error: 'البريد الإلكتروني أو كلمة المرور خطأ' });
     const key = usernameKey(a.username);
+    if (body.country) a.country = countryOf(body.country)[0];
+    if (body.language) a.language = cleanLang(body.language);
+    saveAccounts();
     startSession(req, res, key);
     return sendJson(res, 200, { ok: true, account: publicAccount(a) });
   }
@@ -353,7 +389,7 @@ async function handleAuth(req, res, pathname) {
 }
 function persistPlayer(p) {
   const a = accounts[usernameKey(p.name)]; if (!a) return;
-  a.faction = p.faction; a.money = p.money; a.debt = p.debt; a.fines = p.fines;
+  a.faction = p.faction; a.country = countryOf(p.country)[0]; a.language = cleanLang(p.language); a.money = p.money; a.debt = p.debt; a.fines = p.fines;
   a.rankXp = a.rankXp || {}; a.joinRequest = a.joinRequest || null;
   a.medicineStock = Math.max(0, Number(p.medicineStock) || 0);
   a.medicineSold = Math.max(0, Number(p.medicineSold) || 0);
@@ -543,7 +579,7 @@ function handleMessage(id, socket, msg, joined, account) {
     }
     const faction = FACTIONS.includes(account.faction) ? account.faction : 'مدني'; // approval only
     const p = {
-      id, name, faction,
+      id, name, faction, country: countryOf(account.country)[0], language: cleanLang(account.language),
       x: 300 + (id * 90) % 900, y: 500, dir: 0,
       color: COLORS[(id - 1) % COLORS.length], ws: socket,
       money: Number(account.money) || 0, debt: Number(account.debt) || 0,
@@ -912,6 +948,8 @@ function handleEnforcement(id, socket, actor, msg) {
     return deny(socket, action, 'المخالفات للشرطة والمرور فقط');
   const target = nearestTarget(actor, msg.targetId, action === 'arrest' ? 220 : 260);
   if (!target) return deny(socket, action, 'لا يوجد لاعب حقيقي قريب بما يكفي');
+  if (action === 'arrest' && isSpeedingCase(msg))
+    return deny(socket, action, 'تجاوز سرعة ' + SPEED_LIMIT_KMH + ' كم/س مخالفة فلوس فقط مو سجن — استخدم زر المخالفة');
   if (action === 'arrest') {
     if (target.jailedUntil > Date.now()) return deny(socket, action, 'اللاعب مسجون أصلًا');
     target.jailedUntil = Date.now() + JAIL_MS;
@@ -929,20 +967,24 @@ function handleEnforcement(id, socket, actor, msg) {
     }, JAIL_MS + 50).unref?.();
     console.log(`[!] ${actor.name} اعتقل ${target.name}`);
   } else {
-    const amount = Math.round(clamp(msg.amount, 100, 50000)) || 5000;
-    const reason = cleanText(msg.reason, 80) || 'مخالفة مرور';
+    const speeding = isSpeedingCase(msg);
+    const amount = speeding ? speedingFine(msg)
+      : Math.round(clamp(msg.amount, 100, 50000)) || 5000;
+    const reason = cleanText(msg.reason, 80)
+      || (speeding ? 'تجاوز سرعة ' + SPEED_LIMIT_KMH + ' كم/س — مخالفة فلوس فقط مو سجن' : 'مخالفة مرور');
     const paid = Math.min(target.money, amount);
     target.money -= paid; target.debt += amount - paid; target.fines += 1;
     persistPlayer(target);
     broadcast({ type: 'fine', byId: actor.id, byName: actor.name, byFaction: actor.faction,
       targetId: target.id, targetName: target.name, amount, paid, debt: target.debt,
-      money: target.money, fines: target.fines, reason });
+      money: target.money, fines: target.fines, reason,
+      speedLimitKmh: SPEED_LIMIT_KMH, speeding, jailed: false });
     broadcastPlayers();
     console.log(`[!] ${actor.name} خالف ${target.name}: ${amount}`);
   }
 }
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, faction: p.faction,
+  const cc = countryOf(p.country); return { id: p.id, name: p.name, faction: p.faction, country: cc[0], countryAr: cc[1], countryEn: cc[2], countryFlag: cc[3], language: cleanLang(p.language),
     rank: rankName(accounts[usernameKey(p.name)], p.faction),
     x: p.x, y: p.y, dir: p.dir, color: p.color,
     money: p.money, debt: p.debt, fines: p.fines, jailedUntil: p.jailedUntil,
