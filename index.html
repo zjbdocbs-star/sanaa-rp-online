@@ -11,16 +11,34 @@
     align-items: center; justify-content: center; text-align: center; font-size: 22px; padding: 24px; }
   @media (orientation: portrait) { #rotate { display: flex; } }
   #join { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 12px; background: linear-gradient(#2b1d10, #120c06); }
-  #join h1 { font-size: 30px; }
-  #join input, #join select { font-size: 18px; padding: 10px 14px; border-radius: 10px; border: none; width: 260px; text-align: center; }
-  #join button { font-size: 20px; padding: 12px 40px; border-radius: 12px; border: none;
+    align-items: center; justify-content: safe center; gap: 8px; padding: 10px 12px;
+    overflow-y: auto; background: linear-gradient(#2b1d10, #120c06); }
+  #join h1 { font-size: 26px; line-height: 1.15; }
+  #join p { font-size: 14px; line-height: 1.35; text-align: center; max-width: 92vw; }
+  #join input, #join select { font-size: 16px; padding: 9px 12px; border-radius: 10px; border: none; width: 260px; max-width: 44vw; text-align: center; }
+  #join button { font-size: 19px; padding: 11px 34px; border-radius: 12px; border: none;
     background: #c0392b; color: #fff; cursor: pointer; }
   #join .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-  #join .row button { padding: 12px 22px; }
+  #join .row button { padding: 11px 22px; }
+  /* أزرار الدخول/إنشاء الحساب ثابتة أسفل الشاشة دائمًا، حتى مع لوحة المفاتيح */
+  #join .actions { position: sticky; bottom: 0; z-index: 2; flex: none; width: 100%;
+    padding: 6px 0 2px; background: linear-gradient(transparent, #120c06 35%); }
   #registerBtn { background: #2471a3 !important; }
-  #authError { color: #ffb3a7; min-height: 22px; font-size: 16px; text-align: center; max-width: 90vw; }
-  #accountLine { color: #f1c40f; font-size: 17px; }
+  #authError { color: #ffb3a7; min-height: 0; font-size: 15px; line-height: 1.3; text-align: center; max-width: 90vw; }
+  #authError:empty { display: none; }
+  #accountLine { color: #f1c40f; font-size: 15px; line-height: 1.3; text-align: center; }
+  #accountLine:empty { display: none; }
+  #logoutBtn { position: absolute; top: 8px; left: 8px; }
+  /* جوال بالعرض: شاشة قصيرة، فكل شيء مضغوط في صفوف حتى يظهر زر الدخول دون تمرير */
+  @media (orientation: landscape) and (max-height: 520px) {
+    #join { gap: 6px; padding: 6px 10px; justify-content: flex-start; }
+    #join h1 { font-size: 20px; }
+    #join p { font-size: 12px; line-height: 1.25; }
+    #join input, #join select { font-size: 15px; padding: 7px 10px; }
+    #join button { font-size: 17px; padding: 9px 26px; }
+    #join .row button { padding: 9px 20px; }
+    #authError, #accountLine { font-size: 13px; }
+  }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   #hud { position: fixed; top: 8px; right: 8px; z-index: 10; background: rgba(0,0,0,.55);
     border-radius: 10px; padding: 8px 12px; font-size: 14px; max-width: 220px; }
@@ -48,15 +66,19 @@
   <h1>🏙️ صنعاء رول بلاي</h1>
   <p>الدخول بحساب بالبريد الإلكتروني فقط — وشوف اللاعبين الحقيقيين معك<br>الانضمام لأي فصيلة بطلب، ولازم رتبة عليا فيها تضيفك، وقائد كل فصيلة يُختار تلقائيًا كل 3 أشهر من المنضمين</p>
   <div id="accountLine"></div>
-  <input id="email" type="email" placeholder="البريد الإلكتروني" maxlength="254" autocomplete="email">
-  <input id="name" placeholder="اسم اللاعب (للحساب الجديد)" maxlength="24" autocomplete="username">
-  <input id="password" type="password" placeholder="كلمة المرور" maxlength="72" autocomplete="current-password">
-  <select id="faction">
-    <option>مدني</option><option>شرطة</option><option>مرور</option><option>جيش</option><option>قوات خاصة</option>
-    <option>عصابة</option><option>وزارة الداخلية</option><option>ديوان الحاكم</option><option>سائقين</option><option>مستشفى</option><option>تمريض</option><option>ميكانيكي</option>
-  </select>
-  <div id="authError"></div>
   <div class="row">
+    <input id="email" type="email" placeholder="البريد الإلكتروني" maxlength="254" autocomplete="email">
+    <input id="name" placeholder="اسم اللاعب (للحساب الجديد)" maxlength="24" autocomplete="username">
+  </div>
+  <div class="row">
+    <input id="password" type="password" placeholder="كلمة المرور" maxlength="72" autocomplete="current-password">
+    <select id="faction">
+      <option>مدني</option><option>شرطة</option><option>مرور</option><option>جيش</option><option>قوات خاصة</option>
+      <option>عصابة</option><option>وزارة الداخلية</option><option>ديوان الحاكم</option><option>سائقين</option><option>مستشفى</option><option>تمريض</option><option>ميكانيكي</option>
+    </select>
+  </div>
+  <div id="authError"></div>
+  <div class="row actions">
     <button id="enter">تسجيل دخول والعب ▶</button>
     <button id="registerBtn">إنشاء حساب والعب</button>
   </div>
