@@ -456,9 +456,135 @@ async function handleGameApi(req, res, pathname, url) {
   return sendJson(res, 404, { ok: false, error: 'not found' });
 }
 
+// --- لمحة: منصة فيديوهات قصيرة حقيقية (حسابات + منشورات يراها الناس) ---
+// Mohammed: "اريد المنصات حقيقيه يرون منشوراتي" — real accounts and
+// real posts on the same free Render service. HONEST LIMITS of the
+// free tier: it sleeps after ~15 min idle (first open waits ~1 min),
+// 512MB RAM, and its disk is EPHEMERAL — accounts/posts can be wiped
+// when Render redeploys/restarts the service. Media is capped
+// (image <=3MB, video <=8MB) and only the newest 200 posts are kept.
+const LAMHA_FILE = process.env.LAMHA_FILE || path.join(path.dirname(ACCOUNTS_FILE), 'lamha.json');
+let lamha = { users: {}, posts: [] };
+try { const p = JSON.parse(fs.readFileSync(LAMHA_FILE, 'utf8')); if (p && p.users && Array.isArray(p.posts)) lamha = p; } catch (e) {}
+const lamhaSessions = new Map(); // sha256(token) -> handleKey
+function saveLamha() {
+  fs.mkdirSync(path.dirname(LAMHA_FILE), { recursive: true });
+  const tmp = LAMHA_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(lamha), { mode: 0o600 });
+  fs.renameSync(tmp, LAMHA_FILE);
+  try { fs.chmodSync(LAMHA_FILE, 0o600); } catch (e) {}
+}
+function lamhaUser(req) {
+  const m = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
+  if (!m) return null;
+  const key = crypto.createHash('sha256').update(m[1].trim()).digest('hex');
+  const hk = lamhaSessions.get(key);
+  return hk ? (lamha.users[hk] || null) : null;
+}
+function lamhaPublicPost(p, me) {
+  return { id: p.id, handle: p.handle, name: p.name, cap: p.cap, tags: p.tags || '',
+    kind: p.kind, media: p.media, at: p.at, likes: (p.likes || []).length,
+    likedByMe: !!(me && (p.likes || []).includes(me.handle)),
+    followingAuthor: !!(me && (me.following || []).includes(p.handle)),
+    mine: !!(me && me.handle === p.handle),
+    comments: (p.comments || []).map(c => ({ handle: c.handle, name: c.name, text: c.text, at: c.at })) };
+}
+function lamhaCors(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+}
+async function handleLamha(req, res, pathname) {
+  lamhaCors(res);
+  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  const me = lamhaUser(req);
+  if (pathname === '/api/lamha/feed' && req.method === 'GET') {
+    const posts = lamha.posts.slice().sort((a, b) => b.at - a.at).slice(0, 100)
+      .map(p => lamhaPublicPost(p, me));
+    return sendJson(res, 200, { ok: true, posts, users: Object.keys(lamha.users).length,
+      me: me ? { handle: me.handle, name: me.name, following: me.following || [] } : null });
+  }
+  if ((pathname === '/api/lamha/register' || pathname === '/api/lamha/login') && req.method === 'POST') {
+    if (authRateLimited(req)) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة، انتظر شوي وحاول مرة ثانية' });
+    let body; try { body = await readJsonBody(req); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
+    const handle = String(body.handle || '').trim().replace(/^@/, '').replace(/\s+/g, '_');
+    const name = cleanText(body.name || handle, 30) || handle;
+    const password = String(body.password || '');
+    if (!validUsername(handle)) return sendJson(res, 400, { ok: false, error: 'اسم المستخدم من 3 إلى 24 حرفًا أو رقمًا' });
+    if (password.length < 6 || password.length > 72) return sendJson(res, 400, { ok: false, error: 'كلمة المرور 6 أحرف على الأقل' });
+    const hk = usernameKey(handle);
+    if (pathname === '/api/lamha/register') {
+      if (lamha.users[hk]) return sendJson(res, 409, { ok: false, error: 'اسم المستخدم موجود، سجّل دخول أو اختر اسمًا ثانيًا' });
+      lamha.users[hk] = { handle, name, password: await makePasswordRecord(password),
+        following: [], createdAt: new Date().toISOString() };
+      saveLamha();
+    } else {
+      const u = lamha.users[hk];
+      if (!u || !(await verifyPassword(password, u.password)))
+        return sendJson(res, 401, { ok: false, error: 'اسم المستخدم أو كلمة المرور خطأ' });
+    }
+    const u = lamha.users[hk];
+    const token = crypto.randomBytes(32).toString('base64url');
+    lamhaSessions.set(crypto.createHash('sha256').update(token).digest('hex'), hk);
+    return sendJson(res, pathname.endsWith('register') ? 201 : 200,
+      { ok: true, token, me: { handle: u.handle, name: u.name, following: u.following || [] } });
+  }
+  if (!me) return sendJson(res, 401, { ok: false, error: 'لازم تسجل دخول بحسابك في لمحة أولًا' });
+  if (pathname === '/api/lamha/posts' && req.method === 'POST') {
+    let body; try { body = await readJsonBody(req, 12000000); }
+    catch (e) { return sendJson(res, 413, { ok: false, error: 'الملف كبير، الصورة حتى 3 ميجا والفيديو حتى 8 ميجا' }); }
+    const kind = body.kind === 'video' ? 'video' : 'image';
+    const media = String(body.media || '');
+    const cap = cleanText(body.cap || '', 220) || 'منشوري على لمحة';
+    const tags = cleanText(body.tags || '', 120);
+    if (!media.startsWith('data:' + kind + '/'))
+      return sendJson(res, 400, { ok: false, error: 'اختر فيديو أو صورة من جوالك' });
+    const bytes = Math.floor(media.length * 3 / 4);
+    if (bytes > (kind === 'video' ? 8 * 1024 * 1024 : 3 * 1024 * 1024))
+      return sendJson(res, 413, { ok: false, error: 'الملف كبير، الصورة حتى 3 ميجا والفيديو حتى 8 ميجا' });
+    const post = { id: 'p' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'),
+      handle: me.handle, name: me.name, cap, tags, kind, media, at: Date.now(), likes: [], comments: [] };
+    lamha.posts.push(post);
+    lamha.posts = lamha.posts.slice(-200);
+    saveLamha();
+    return sendJson(res, 201, { ok: true, post: lamhaPublicPost(post, me) });
+  }
+  const mLike = pathname.match(/^\/api\/lamha\/posts\/([\w-]+)\/(like|comment)$/);
+  if (mLike && req.method === 'POST') {
+    const post = lamha.posts.find(p => p.id === mLike[1]);
+    if (!post) return sendJson(res, 404, { ok: false, error: 'المنشور مو موجود' });
+    if (mLike[2] === 'like') {
+      post.likes = post.likes || [];
+      const i = post.likes.indexOf(me.handle);
+      if (i >= 0) post.likes.splice(i, 1); else post.likes.push(me.handle);
+    } else {
+      let body; try { body = await readJsonBody(req); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
+      const text = cleanText(body.text || '', 220);
+      if (!text) return sendJson(res, 400, { ok: false, error: 'اكتب تعليقك أولًا' });
+      post.comments = (post.comments || []).slice(-200);
+      post.comments.push({ handle: me.handle, name: me.name, text, at: Date.now() });
+    }
+    saveLamha();
+    return sendJson(res, 200, { ok: true, post: lamhaPublicPost(post, me) });
+  }
+  if (pathname === '/api/lamha/follow' && req.method === 'POST') {
+    let body; try { body = await readJsonBody(req); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
+    const target = lamha.users[usernameKey(String(body.handle || '').replace(/^@/, ''))];
+    if (!target) return sendJson(res, 404, { ok: false, error: 'الحساب مو موجود' });
+    if (target.handle === me.handle) return sendJson(res, 400, { ok: false, error: 'هذا حسابك أنت' });
+    me.following = me.following || [];
+    const i = me.following.indexOf(target.handle);
+    if (i >= 0) me.following.splice(i, 1); else me.following.push(target.handle);
+    saveLamha();
+    return sendJson(res, 200, { ok: true, following: me.following });
+  }
+  return sendJson(res, 404, { ok: false, error: 'not found' });
+}
+
 const server = http.createServer(async (req, res) => {
   let pathname = '/'; let urlObj = null;
   try { urlObj = new URL(req.url, 'http://localhost'); pathname = urlObj.pathname; } catch (e) {}
+  if (pathname.startsWith('/api/lamha/')) return handleLamha(req, res, pathname);
   if (pathname.startsWith('/api/game/')) return handleGameApi(req, res, pathname, urlObj);
   if (pathname.startsWith('/api/')) return handleAuth(req, res, pathname);
   if (pathname === '/' || pathname === '/index.html') {
@@ -468,9 +594,16 @@ const server = http.createServer(async (req, res) => {
         'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
       res.end(data);
     });
+  } else if (pathname === '/lamha' || pathname === '/lamha.html') {
+    fs.readFile(path.join(__dirname, 'lamha.html'), (err, data) => {
+      if (err) { res.writeHead(500); return res.end('lamha.html missing'); }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
+      res.end(data);
+    });
   } else if (pathname === '/health') {
     sendJson(res, 200, { ok: true, version: 'online-3', players: players.size,
-      accounts: Object.keys(accounts).length, factionLeaders: factionLeaders(),
+      accounts: Object.keys(accounts).length, lamhaUsers: Object.keys(lamha.users).length, lamhaPosts: lamha.posts.length, factionLeaders: factionLeaders(),
       uptimeSec: Math.floor((Date.now() - SERVER_STARTED_AT) / 1000),
       memoryMB: Math.round(process.memoryUsage().rss / 1048576) });
   } else { res.writeHead(404); res.end('not found'); }

@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>لمحة — فيديوهات قصيرة</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--teal:#00c2a8;--gold:#ffb52e;--ink:#fff;--mut:#b9c4cc;--panel:#12181d;--line:#ffffff22}
+html,body{margin:0;height:100%;background:#05080a;color:var(--ink);font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+#app{position:fixed;inset:0;max-width:520px;margin:auto;background:#000;overflow:hidden}
+@media(min-width:560px){#app{border-inline:1px solid #ffffff18}}
+/* ===== feed ===== */
+#feed{position:absolute;inset:0 0 58px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none}
+#feed::-webkit-scrollbar{display:none}
+.post{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#111}
+.scene{position:absolute;inset:-6%;background-size:cover;animation:drift 14s ease-in-out infinite alternate}
+.post.paused .scene{animation-play-state:paused}
+@keyframes drift{from{transform:scale(1.02) translateY(-1.2%)}to{transform:scale(1.12) translateY(1.6%)}}
+.scene::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0009 0,transparent 22%,transparent 52%,#000c 88%)}
+.scene .art{position:absolute;inset:0;display:grid;place-items:center;font-size:34vw;line-height:1;filter:drop-shadow(0 18px 34px #0009);opacity:.92}
+@media(min-width:560px){.scene .art{font-size:180px}}
+.post video,.post img.media{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.progress{position:absolute;top:0;right:0;height:3px;background:var(--gold);width:0;z-index:6}
+.meta{position:absolute;right:14px;left:86px;bottom:18px;z-index:5;text-shadow:0 2px 10px #000}
+.handle{font-weight:800;font-size:18px;display:flex;gap:8px;align-items:center}
+.badge{background:var(--teal);color:#03211c;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:800}
+.caption{margin:7px 0 6px;font-size:16px;line-height:1.55}
+.tags{color:#bff5ec;font-size:14px}
+.song{color:#e8eef2;font-size:13px;margin-top:7px;display:flex;gap:7px;align-items:center}
+.song i{display:inline-block;animation:spin 3.4s linear infinite;font-style:normal}
+@keyframes spin{to{transform:rotate(-360deg)}}
+.rail{position:absolute;left:10px;bottom:16px;z-index:5;display:flex;flex-direction:column;align-items:center;gap:15px}
+.avatar{width:50px;height:50px;border-radius:50%;border:2px solid #fff;display:grid;place-items:center;font-size:24px;font-weight:900;position:relative;box-shadow:0 4px 16px #0008}
+.followPlus{position:absolute;bottom:-9px;right:50%;transform:translateX(50%);width:20px;height:20px;border-radius:50%;background:var(--gold);color:#231600;font-weight:900;display:grid;place-items:center;font-size:16px;line-height:1}
+.followPlus.on{background:var(--teal);color:#fff;font-size:12px}
+.act{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:700;text-shadow:0 2px 8px #000}
+.act .ic{width:48px;height:48px;border-radius:50%;background:#00000055;backdrop-filter:blur(4px);display:grid;place-items:center;font-size:25px;transition:transform .15s}
+.act:active .ic{transform:scale(.86)}
+.act.liked .ic{color:#ff3b5c}
+.act.saved .ic{color:var(--gold)}
+.disc{width:42px;height:42px;border-radius:50%;background:conic-gradient(#222,#555,#111,#666,#222);border:9px solid #161616;display:grid;place-items:center;font-size:13px;animation:spin 4s linear infinite}
+.heartBurst{position:absolute;z-index:8;font-size:110px;color:#ff3b5c;transform:translate(-50%,-50%) scale(.3);opacity:0;pointer-events:none;text-shadow:0 10px 30px #000a}
+.heartBurst.go{animation:burst .75s ease-out}
+@keyframes burst{25%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(-8deg)}100%{opacity:0;transform:translate(-50%,-90%) scale(1.3)}}
+.pausedMark{position:absolute;inset:0;display:none;place-items:center;z-index:4;font-size:84px;color:#ffffffcc;text-shadow:0 8px 30px #000}
+.post.paused .pausedMark{display:grid}
+/* ===== top bar ===== */
+#top{position:absolute;top:0;right:0;left:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 14px 8px;background:linear-gradient(#000a,transparent);pointer-events:none}
+#top>*{pointer-events:auto}
+.logo{font-size:25px;font-weight:1000;letter-spacing:-.5px}
+.logo b{color:var(--teal)} .logo span{color:var(--gold)}
+.tabs{display:flex;gap:18px;font-size:16px;font-weight:800;color:#d5dde2}
+.tabs button{padding:5px 2px;opacity:.75;position:relative}
+.tabs button.on{opacity:1;color:#fff}
+.tabs button.on::after{content:"";position:absolute;right:20%;left:20%;bottom:-2px;height:3px;border-radius:9px;background:var(--gold)}
+.iconBtn{width:40px;height:40px;border-radius:50%;background:#00000066;display:grid;place-items:center;font-size:20px}
+/* ===== bottom nav ===== */
+#nav{position:absolute;right:0;left:0;bottom:0;height:58px;z-index:30;background:#070b0df2;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
+#nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;color:#aeb9c1;font-weight:700}
+#nav button .n{font-size:21px;line-height:1}
+#nav button.on{color:#fff}
+#createBtn .plus{width:46px;height:32px;border-radius:10px;background:linear-gradient(90deg,var(--teal) 0 32%,#fff 32% 68%,var(--gold) 68%);color:#111;display:grid;place-items:center;font-size:24px;font-weight:1000;box-shadow:0 3px 12px #000}
+/* ===== pages ===== */
+.page{position:absolute;inset:0 0 58px;z-index:25;background:#080d10;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top)) 16px 24px;display:none}
+.page.open{display:block}
+.page h1{font-size:26px;margin:4px 0 14px}
+.search{width:100%;padding:13px 16px;border-radius:14px;border:1px solid var(--line);background:#151d23;outline:none;font-size:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:13px 0;scrollbar-width:none}
+.chips button{flex:0 0 auto;padding:8px 15px;border-radius:99px;background:#18222a;font-weight:800;color:#cfe0e8}
+.chips button.on{background:var(--teal);color:#03211c}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.tile{position:relative;aspect-ratio:3/4;border-radius:6px;overflow:hidden;text-align:right;padding:0}
+.tile .bg{position:absolute;inset:0}
+.tile .em{position:absolute;inset:0;display:grid;place-items:center;font-size:52px}
+.tile video,.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tile small{position:absolute;right:6px;left:6px;bottom:6px;font-weight:800;font-size:11px;text-shadow:0 2px 7px #000;line-height:1.35}
+.empty{text-align:center;color:var(--mut);padding:56px 22px;line-height:1.9}
+.empty .big{font-size:58px}
+.primary{width:100%;padding:14px;border-radius:14px;background:var(--teal);color:#03211c;font-weight:1000;font-size:16px}
+.ghost{width:100%;padding:13px;border-radius:14px;background:#18222a;font-weight:900}
+.profileHead{text-align:center;padding-top:8px}
+.profileHead .avatar{width:92px;height:92px;font-size:44px;margin:auto}
+.profileHead h2{margin:12px 0 2px}.profileHead p{color:var(--mut);margin:0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin:20px 0}
+.stats b{font-size:20px;display:block}.stats span{color:var(--mut);font-size:13px}
+.field{width:100%;padding:13px 15px;margin:7px 0;border-radius:13px;border:1px solid var(--line);background:#151d23;outline:none}
+label{font-size:13px;color:var(--mut);font-weight:800}
+/* ===== sheets ===== */
+.sheetWrap{position:absolute;inset:0;z-index:40;display:none}
+.sheetWrap.open{display:block}
+.shade{position:absolute;inset:0;background:#000a}
+.sheet{position:absolute;right:0;left:0;bottom:0;max-height:78%;background:var(--panel);border-radius:22px 22px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(50px);opacity:.4}}
+.grip{width:44px;height:5px;border-radius:9px;background:#ffffff35;margin:0 auto 12px}
+.sheet h3{margin:0 0 12px;text-align:center}
+#comments{overflow-y:auto;min-height:150px}
+.comment{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff10}
+.comment .avatar{width:38px;height:38px;font-size:17px;flex:0 0 auto}
+.comment b{font-size:13px;color:#cfe0e8}.comment p{margin:3px 0 0;line-height:1.5}
+.commentRow{display:flex;gap:8px;margin-top:12px}
+.commentRow input{flex:1;padding:12px 14px;border-radius:99px;border:1px solid var(--line);background:#0b1116;outline:none}
+.commentRow button{background:var(--teal);color:#03211c;border-radius:99px;padding:0 20px;font-weight:1000}
+#toast{position:absolute;bottom:76px;right:50%;transform:translateX(50%) translateY(20px);z-index:60;background:#fff;color:#111;font-weight:900;padding:11px 18px;border-radius:99px;opacity:0;pointer-events:none;transition:.25s;white-space:nowrap;max-width:92%}
+#toast.show{opacity:1;transform:translateX(50%)}
+.note{background:#13201d;border:1px solid #00c2a855;border-radius:14px;padding:13px 15px;line-height:1.8;color:#d9fff7;font-size:14px}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="feed" aria-label="موجز الفيديوهات"></main>
+
+  <header id="top">
+    <div class="logo"><b>لم</b>ح<span>ة</span></div>
+    <nav class="tabs">
+      <button id="tabFollowing">أتابعهم</button>
+      <button id="tabForYou" class="on">لك</button>
+    </nav>
+    <button class="iconBtn" id="topSearch" aria-label="بحث">⌕</button>
+  </header>
+
+  <section class="page" id="discoverPage">
+    <h1>اكتشف</h1>
+    <input class="search" id="searchInput" placeholder="ابحث عن فيديو أو وسم أو حساب…">
+    <div class="chips" id="chips"></div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="gridEmpty" hidden><div class="big">⌕</div>ما لقينا شي بهذا البحث.<br>جرّب كلمة ثانية.</div>
+  </section>
+
+  <section class="page" id="inboxPage">
+    <h1>الرسائل</h1>
+    <div class="empty"><div class="big">✉</div>
+      <b style="color:#fff;font-size:18px">لسا ما في رسائل</b><br>
+      المنصة صارت حقيقية: حسابك ومنشوراتك على الخادم ويراها الناس.
+      الرسائل الخاصة لسا ما انبنت، وما بنحط لك أشخاصًا وهميين هنا.
+    </div>
+    <div class="note">اللي يشتغل حقيقيًا: إنشاء حساب، نشر فيديو أو صورة يراه الناس، إعجاب وتعليق ومتابعة حسابات حقيقية. الخادم مجاني: ينام بعد خمول وأول فتح ينتظر نحو دقيقة، وقد تُصفَّر الحسابات والمنشورات عند إعادة تشغيله.</div>
+  </section>
+
+  <section class="page" id="profilePage">
+    <div class="profileHead">
+      <div class="avatar" id="myAvatar" style="background:linear-gradient(135deg,#00c2a8,#ffb52e)">م</div>
+      <h2 id="myName">محمد</h2><p id="myHandle" dir="ltr">@mohammed</p>
+    </div>
+    <div class="stats">
+      <div><b id="stFollowing">0</b><span>أتابعهم</span></div>
+      <div><b id="stLikes">0</b><span>إعجاباتي</span></div>
+      <div><b id="stPosts">0</b><span>منشوراتي</span></div>
+    </div>
+    <label>اسمك الظاهر</label>
+    <input class="field" id="nameField" maxlength="30">
+    <label>اسم المستخدم</label>
+    <input class="field" id="handleField" maxlength="24" dir="ltr" style="text-align:left">
+    <button class="primary" id="saveProfile">حفظ الحساب</button>
+    <div style="height:10px"></div>
+    <button class="ghost" id="myUploadsBtn">منشوراتي في الموجز</button>
+    <p class="note" style="margin-top:16px" id="accountNote">سجّل دخولك بحساب لمحة الحقيقي عشان منشوراتك تظهر للناس.</p>
+    <div style="height:10px"></div>
+    <button class="primary" id="authBtn">إنشاء حساب / تسجيل دخول حقيقي</button>
+    <div style="height:10px"></div>
+    <button class="ghost" id="logoutBtn" hidden>تسجيل خروج</button>
+  </section>
+
+  <nav id="nav">
+    <button data-page="home" class="on"><span class="n">⌂</span>الرئيسية</button>
+    <button data-page="discover"><span class="n">◎</span>اكتشف</button>
+    <button id="createBtn"><span class="plus">+</span></button>
+    <button data-page="inbox"><span class="n">✉</span>الرسائل</button>
+    <button data-page="profile"><span class="n">◉</span>حسابي</button>
+  </nav>
+
+  <div class="sheetWrap" id="commentWrap">
+    <div class="shade" data-close="commentWrap"></div>
+    <div class="sheet">
+      <div class="grip"></div><h3 id="commentTitle">التعليقات</h3>
+      <div id="comments"></div>
+      <div class="commentRow">
+        <input id="commentInput" placeholder="اكتب تعليقك…" maxlength="220">
+        <button id="sendComment">نشر</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheetWrap" id="uploadWrap">
+    <div class="shade" data-close="uploadWrap"></div>
+    <div class="sheet">
+      <div class="grip"></div><h3>انشر فيديو أو صورة</h3>
+      <input type="file" id="fileInput" accept="video/*,image/*" hidden>
+      <button class="primary" id="pickFile">اختر من جوالك</button>
+      <p id="pickedName" style="color:var(--mut);text-align:center;min-height:20px"></p>
+      <label>وصف المنشور</label>
+      <textarea class="field" id="uploadCaption" rows="3" maxlength="220" placeholder="اكتب وصفًا ووسومًا مثل #صنعاء"></textarea>
+      <button class="primary" id="publishBtn" disabled style="opacity:.45">نشر الآن</button>
+    </div>
+  </div>
+
+  <div class="sheetWrap" id="authWrap">
+    <div class="shade" data-close="authWrap"></div>
+    <div class="sheet">
+      <div class="grip"></div><h3>حسابك الحقيقي في لمحة</h3>
+      <label>اسمك الظاهر (للحساب الجديد)</label>
+      <input class="field" id="authName" maxlength="30" placeholder="محمد">
+      <label>اسم المستخدم</label>
+      <input class="field" id="authHandle" maxlength="24" dir="ltr" style="text-align:left" placeholder="mohammed">
+      <label>كلمة المرور (6 أحرف على الأقل)</label>
+      <input class="field" id="authPass" type="password" maxlength="72">
+      <button class="primary" id="registerBtn">إنشاء حساب جديد</button>
+      <div style="height:10px"></div>
+      <button class="ghost" id="loginBtn">عندي حساب، سجّل دخولي</button>
+      <p style="color:var(--mut);line-height:1.8;font-size:13px">الخادم مجاني وينام بعد خمول، فأول دخول قد ينتظر نحو دقيقة. لا تكتب كلمة مرور حساباتك الثانية هنا.</p>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const store={
+  get(k,d){try{const v=localStorage.getItem("lamha."+k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem("lamha."+k,JSON.stringify(v))}catch(e){}}
+};
+let profile=store.get("profile",{name:"محمد",handle:"mohammed"});
+/* ===== real server (free Render): people see your posts ===== */
+const API=(location.protocol==="http:"||location.protocol==="https:")?"":"https://sanaa-rp-online.onrender.com";
+let token=store.get("token",null), serverMe=store.get("serverMe",null);
+async function api(path,opts){
+  opts=opts||{};opts.headers=Object.assign({"Content-Type":"application/json"},opts.headers||{});
+  if(token)opts.headers.Authorization="Bearer "+token;
+  const r=await fetch(API+path,opts);
+  const data=await r.json().catch(()=>({ok:false,error:"الخادم ما رد، جرّب بعد شوي"}));
+  if(!r.ok||data.ok===false)throw new Error(data.error||"صار خطأ، جرّب مرة ثانية");
+  return data;
+}
+function serverPost(p){return{id:p.id,handle:p.handle,name:p.name,cat:"حقيقي",real:true,mine:p.mine,
+  cap:p.cap,tags:p.tags||"",song:"صوت أصلي · "+p.name,likes:p.likes,likedByMe:p.likedByMe,
+  followingAuthor:p.followingAuthor,kind:p.kind,url:p.media,comments:(p.comments||[]).map(c=>c.name+": "+c.text),
+  bg:"linear-gradient(135deg,#00c2a8,#ffb52e)"}}
+async function loadFeed(silent){
+  try{
+    const d=await api("/api/lamha/feed");
+    const real=d.posts.map(serverPost);
+    uploads=real.filter(p=>p.mine);
+    posts=[...real,...seed];
+    if(d.me){serverMe=d.me;store.set("serverMe",serverMe);
+      profile={name:d.me.name,handle:d.me.handle};store.set("profile",profile);
+      following=new Set(d.me.following||[]);store.set("following",[...following]);}
+    renderFeed(currentId);updateAuthUI();
+    if(!silent)toast(real.length?("وصلت منشورات الناس الحقيقية: "+real.length):"الخادم شغال، ولسا ما في منشورات حقيقية");
+    return true;
+  }catch(e){if(!silent)toast("الخادم المجاني نايم أو ما رد، انتظر دقيقة وجرّب");return false}
+}
+function updateAuthUI(){
+  const on=!!(token&&serverMe);
+  $("#authBtn").textContent=on?("أنت داخل بحساب @"+serverMe.handle+" ✓"):"إنشاء حساب / تسجيل دخول حقيقي";
+  $("#logoutBtn").hidden=!on;
+  $("#accountNote").textContent=on
+    ?"حسابك حقيقي على الخادم ومنشوراتك يراها الناس. الخادم مجاني: ينام بعد خمول وقد تُصفَّر الحسابات والمنشورات عند إعادة تشغيله."
+    :"سجّل دخولك بحساب لمحة الحقيقي عشان منشوراتك تظهر للناس.";
+}
+async function doAuth(register){
+  const name=$("#authName").value.trim()||profile.name,
+        handle=$("#authHandle").value.trim().replace(/^@/,""),
+        password=$("#authPass").value;
+  if(!handle||password.length<6)return toast("اكتب اسم المستخدم وكلمة مرور 6 أحرف على الأقل");
+  toast("أصحّي الخادم المجاني… قد ينتظر نحو دقيقة");
+  try{
+    const d=await api(register?"/api/lamha/register":"/api/lamha/login",
+      {method:"POST",body:JSON.stringify({name,handle,password})});
+    token=d.token;serverMe=d.me;store.set("token",token);store.set("serverMe",serverMe);
+    profile={name:d.me.name,handle:d.me.handle};store.set("profile",profile);
+    following=new Set(d.me.following||[]);store.set("following",[...following]);
+    $("#authWrap").classList.remove("open");updateAuthUI();updateStats();
+    toast(register?"انعمل حسابك الحقيقي 🎉 انشر أول منشور":"دخلت بحسابك الحقيقي ✓");
+    loadFeed(true);
+  }catch(e){toast(e.message)}
+}
+let liked=new Set(store.get("liked",[])), saved=new Set(store.get("saved",[])),
+    following=new Set(store.get("following",[])), myComments=store.get("comments",{});
+const seed=[
+ {id:"s1",handle:"lamha",name:"لمحة",cat:"صنعاء",emoji:"🕌",bg:"linear-gradient(160deg,#3a1c05,#b4621b 45%,#f2b04a 78%,#5b2b0e)",cap:"مشهد افتتاحي من لمحة: بيوت صنعاء القديمة وقمرياتها وقت الغروب، جمال ما يشبهه جمال.",tags:"#صنعاء #اليمن #تراث",song:"أغنية صنعانية تراثية",likes:0,comments:[]},
+ {id:"s2",handle:"lamha",name:"لمحة",cat:"طبيعة",emoji:"⛰️",bg:"linear-gradient(165deg,#06283d,#0d6e8c 45%,#7fd4c1 80%,#0a3d2e)",cap:"مشهد افتتاحي من لمحة: من فوق الجبل تشوف الدنيا كلها صغيرة والهم يروح.",tags:"#جبال #طبيعة #اليمن",song:"صوت الريح والطبيعة",likes:0,comments:[]},
+ {id:"s3",handle:"lamha",name:"لمحة",cat:"طبيعة",emoji:"🌊",bg:"linear-gradient(170deg,#082f49,#0369a1 42%,#38bdf8 72%,#fde68a)",cap:"مشهد افتتاحي من لمحة: بحر الحديدة وقت العصر، موج هادئ ونسيم يرد الروح.",tags:"#الحديدة #بحر #غروب",song:"أمواج البحر",likes:0,comments:[]},
+ {id:"s4",handle:"lamha",name:"لمحة",cat:"صنعاء",emoji:"🧺",bg:"linear-gradient(160deg,#431407,#9a3412 45%,#ea8a2e 78%,#713f12)",cap:"مشهد افتتاحي من لمحة: ألوان البهارات والحرف في سوق الملح، كل زاوية حكاية.",tags:"#سوق_الملح #صنعاء #حرف",song:"أصوات السوق القديم",likes:0,comments:[]},
+ {id:"s5",handle:"lamha",name:"لمحة",cat:"أكل",emoji:"☕",bg:"linear-gradient(165deg,#1c0a00,#5b2c12 48%,#b7791f 82%,#2a1408)",cap:"مشهد افتتاحي من لمحة: فنجان قهوة يمنية على مهل، والباقي ينتظر.",tags:"#قهوة #اليمن #مزاج",song:"عود هادئ",likes:0,comments:[]},
+ {id:"s6",handle:"lamha",name:"لمحة",cat:"مدينة",emoji:"🌙",bg:"linear-gradient(170deg,#020617,#1e293b 45%,#7c3aed 82%,#0f172a)",cap:"مشهد افتتاحي من لمحة: المدينة بالليل ولمباتها مولعة، هدوء ما تلقاه بالنهار.",tags:"#ليل #مدينة #تصوير",song:"موسيقى ليلية هادئة",likes:0,comments:[]},
+ {id:"s7",handle:"lamha",name:"لمحة",cat:"حرف",emoji:"🏺",bg:"linear-gradient(160deg,#292524,#78716c 45%,#d6a35c 80%,#44403c)",cap:"مشهد افتتاحي من لمحة: يد تصنع من الطين قطعة تعيش عمرًا كاملًا.",tags:"#حرف #فخار #تراث",song:"إيقاع الورشة",likes:0,comments:[]},
+ {id:"s8",handle:"lamha",name:"لمحة",cat:"سفر",emoji:"🛣️",bg:"linear-gradient(165deg,#111827,#365314 48%,#a3b18a 82%,#1a2e05)",cap:"مشهد افتتاحي من لمحة: طريق ملتف بين الجبال، وكل لفة منظر جديد.",tags:"#سفر #طريق #جبال",song:"أغنية الطريق",likes:0,comments:[]}
+];
+let posts=[...seed], uploads=[], mode="foryou", currentId=null, activeCat="الكل";
+const fmt=n=>n>=1e6?(n/1e6).toFixed(1).replace(".0","")+"م":n>=1e3?(n/1e3).toFixed(1).replace(".0","")+"ألف":n;
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2200)}
+function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function allComments(p){return [...(p.comments||[]),...(myComments[p.id]||[])]}
+function visiblePosts(){
+  if(mode==="following"){const f=posts.filter(p=>following.has(p.handle)||p.mine);return f.length?f:[]}
+  return posts;
+}
+function postHTML(p){
+  const isLiked=p.real?!!p.likedByMe:liked.has(p.id),isSaved=saved.has(p.id),isFol=p.real?!!p.followingAuthor:following.has(p.handle);
+  const media=p.url?(p.kind==="video"
+    ?`<video class="media" src="${p.url}" loop playsinline muted preload="metadata"></video>`
+    :`<img class="media" src="${p.url}" alt="">`)
+    :`<div class="scene" style="background:${p.bg}"><div class="art">${p.emoji}</div></div>`;
+  return `<article class="post" data-id="${p.id}">
+    ${media}<div class="progress"></div><div class="pausedMark">▶</div><div class="heartBurst">♥</div>
+    <div class="meta">
+      <div class="handle">@${esc(p.handle)} ${p.mine?'<span class="badge">منشورك</span>':p.real?'<span class="badge">حقيقي</span>':'<span class="badge">افتتاحي</span>'}</div>
+      <p class="caption">${esc(p.cap)}</p><div class="tags">${esc(p.tags||"")}</div>
+      <div class="song"><i>♪</i><span>${esc(p.song||"صوت أصلي")}</span></div>
+    </div>
+    <div class="rail">
+      <button class="avatar" data-act="follow" style="background:${p.bg||"linear-gradient(135deg,#00c2a8,#ffb52e)"}" aria-label="متابعة">${esc((p.name||p.handle||"ل")[0])}
+        ${p.mine?"":`<span class="followPlus ${isFol?"on":""}">${isFol?"✓":"+"}</span>`}</button>
+      <button class="act ${isLiked?"liked":""}" data-act="like"><span class="ic">♥</span>${fmt(p.real?p.likes:p.likes+(isLiked?1:0))}</button>
+      <button class="act" data-act="comment"><span class="ic">💬</span>${fmt(allComments(p).length)}</button>
+      <button class="act ${isSaved?"saved":""}" data-act="save"><span class="ic">🔖</span>${isSaved?"محفوظ":"حفظ"}</button>
+      <button class="act" data-act="share"><span class="ic">↗</span>مشاركة</button>
+      <div class="disc">♪</div>
+    </div></article>`;
+}
+let observer=null;
+function renderFeed(keepId){
+  const list=visiblePosts(),feed=$("#feed");
+  feed.innerHTML=list.length?list.map(postHTML).join(""):
+    `<div class="empty" style="padding-top:38vh"><div class="big">👥</div><b style="color:#fff;font-size:18px">لسا ما تتابع أحد</b><br>اضغط + تحت صورة أي حساب في «لك»<br>وبيظهر هنا.<br><br><button class="primary" style="width:auto;padding:12px 26px" onclick="setMode('foryou')">روح لصفحة لك</button></div>`;
+  if(observer)observer.disconnect();
+  observer=new IntersectionObserver(es=>es.forEach(e=>{
+    const v=e.target.querySelector("video");
+    if(e.intersectionRatio>.65){currentId=e.target.dataset.id;if(v&&!e.target.classList.contains("paused"))v.play().catch(()=>{})}
+    else if(v)v.pause();
+  }),{root:feed,threshold:[.65]});
+  $$("#feed .post").forEach(el=>observer.observe(el));
+  if(keepId){const el=feed.querySelector(`[data-id="${keepId}"]`);if(el)el.scrollIntoView()}
+  renderGrid();updateStats();
+}
+function setMode(m){mode=m;$("#tabForYou").classList.toggle("on",m==="foryou");$("#tabFollowing").classList.toggle("on",m==="following");showPage("home");renderFeed()}
+$("#tabForYou").onclick=()=>setMode("foryou");
+$("#tabFollowing").onclick=()=>setMode("following");
+async function toggleLike(p,el){
+  if(p.real){
+    if(!token){$("#authWrap").classList.add("open");return toast("سجّل دخولك أولًا عشان إعجابك يوصل")}
+    try{const d=await api("/api/lamha/posts/"+p.id+"/like",{method:"POST",body:"{}"});
+      Object.assign(p,serverPost(d.post));renderFeed(p.id)}catch(e){toast(e.message)}
+    return;
+  }
+  if(liked.has(p.id))liked.delete(p.id);else liked.add(p.id);
+  store.set("liked",[...liked]);renderFeed(p.id);
+}
+$("#feed").addEventListener("click",e=>{
+  const postEl=e.target.closest(".post");if(!postEl)return;
+  const p=posts.find(x=>x.id===postEl.dataset.id);if(!p)return;
+  const btn=e.target.closest("[data-act]");
+  if(!btn){ // tap media: pause/play (double tap handled below)
+    if(postEl._tap&&Date.now()-postEl._tap<300){postEl._tap=0;
+      const h=postEl.querySelector(".heartBurst");h.style.left=e.offsetX+"px";h.style.top=e.offsetY+"px";
+      h.classList.remove("go");void h.offsetWidth;h.classList.add("go");
+      if(!liked.has(p.id))toggleLike(p,postEl);return}
+    postEl._tap=Date.now();
+    setTimeout(()=>{if(postEl._tap){postEl._tap=0;postEl.classList.toggle("paused");
+      const v=postEl.querySelector("video");if(v){postEl.classList.contains("paused")?v.pause():v.play().catch(()=>{})}}},310);
+    return;
+  }
+  const act=btn.dataset.act;
+  if(act==="like")toggleLike(p,postEl);
+  else if(act==="save"){saved.has(p.id)?saved.delete(p.id):saved.add(p.id);store.set("saved",[...saved]);
+    toast(saved.has(p.id)?"انحفظ في مجموعتك 🔖":"انشال من المحفوظة");renderFeed(p.id)}
+  else if(act==="follow"){if(p.mine){showPage("profile");return}
+    if(p.real){
+      if(!token){$("#authWrap").classList.add("open");return toast("سجّل دخولك أولًا عشان تتابع حسابات حقيقية")}
+      api("/api/lamha/follow",{method:"POST",body:JSON.stringify({handle:p.handle})})
+        .then(d=>{following=new Set(d.following);store.set("following",[...following]);
+          posts.forEach(x=>{if(x.real)x.followingAuthor=following.has(x.handle)});
+          toast(following.has(p.handle)?"صرت تتابع @"+p.handle:"ألغيت متابعة @"+p.handle);renderFeed(p.id)})
+        .catch(e=>toast(e.message));
+      return;
+    }
+    following.has(p.handle)?following.delete(p.handle):following.add(p.handle);
+    store.set("following",[...following]);toast(following.has(p.handle)?"صرت تتابع @"+p.handle:"ألغيت متابعة @"+p.handle);renderFeed(p.id)}
+  else if(act==="comment")openComments(p);
+  else if(act==="share"){const text=p.cap+" — عبر لمحة";
+    if(navigator.share)navigator.share({title:"لمحة",text}).catch(()=>{});
+    else if(navigator.clipboard)navigator.clipboard.writeText(text).then(()=>toast("اننسخ رابط المنشور ↗"));
+    else toast("المشاركة لسا ما تشتغل هنا")}
+});
+/* comments */
+let commentPost=null;
+function openComments(p){commentPost=p;$("#commentTitle").textContent="التعليقات · "+allComments(p).length;
+  $("#comments").innerHTML=allComments(p).map((c,i)=>{
+    const mine=i>=(p.comments||[]).length;
+    return `<div class="comment"><div class="avatar" style="background:${mine?"linear-gradient(135deg,#00c2a8,#ffb52e)":p.bg||"#334155"}">${mine?esc(profile.name[0]||"م"):esc((p.name||"ل")[0])}</div>
+    <div><b>${mine?esc(profile.name):"متابع"}</b><p>${esc(c)}</p></div></div>`}).join("")||
+    `<div class="empty">أول تعليق يكون منك 💬</div>`;
+  $("#commentWrap").classList.add("open");setTimeout(()=>$("#commentInput").focus(),250)}
+$("#sendComment").onclick=sendComment;
+$("#commentInput").addEventListener("keydown",e=>{if(e.key==="Enter")sendComment()});
+async function sendComment(){const v=$("#commentInput").value.trim();if(!v||!commentPost)return;
+  if(commentPost.real){
+    if(!token){$("#commentWrap").classList.remove("open");$("#authWrap").classList.add("open");
+      return toast("سجّل دخولك أولًا عشان تعليقك يوصل للناس")}
+    try{const d=await api("/api/lamha/posts/"+commentPost.id+"/comment",
+        {method:"POST",body:JSON.stringify({text:v})});
+      Object.assign(commentPost,serverPost(d.post));$("#commentInput").value="";
+      openComments(commentPost);renderFeed(commentPost.id);
+      $("#commentWrap").classList.add("open");toast("اننشر تعليقك ويراه الناس 💬")}
+    catch(e){toast(e.message)}
+    return;
+  }
+  (myComments[commentPost.id]=myComments[commentPost.id]||[]).push(v);
+  store.set("comments",myComments);$("#commentInput").value="";openComments(commentPost);renderFeed(commentPost.id);
+  $("#commentWrap").classList.add("open");toast("اننشر تعليقك 💬")}
+$$("[data-close]").forEach(el=>el.onclick=()=>$("#"+el.dataset.close).classList.remove("open"));
+/* discover */
+const cats=["الكل","صنعاء","طبيعة","مدينة","أكل","حرف","سفر","منشوراتي"];
+$("#chips").innerHTML=cats.map(c=>`<button data-cat="${c}" class="${c==="الكل"?"on":""}">${c}</button>`).join("");
+$("#chips").onclick=e=>{const b=e.target.closest("[data-cat]");if(!b)return;activeCat=b.dataset.cat;
+  $$("#chips button").forEach(x=>x.classList.toggle("on",x===b));renderGrid()};
+$("#searchInput").addEventListener("input",renderGrid);
+function renderGrid(){
+  const q=$("#searchInput").value.trim();
+  const list=posts.filter(p=>(activeCat==="الكل"||p.cat===activeCat||(activeCat==="منشوراتي"&&p.mine))&&
+    (!q||(p.cap+" "+p.tags+" "+p.handle+" "+p.name).includes(q)));
+  $("#grid").innerHTML=list.map(p=>`<button class="tile" data-go="${p.id}">
+    ${p.url?(p.kind==="video"?`<video src="${p.url}" muted preload="metadata"></video>`:`<img src="${p.url}" alt="">`)
+      :`<span class="bg" style="background:${p.bg}"></span><span class="em">${p.emoji}</span>`}
+    <small>♥ ${fmt(p.likes)} · ${esc(p.cap.slice(0,34))}…</small></button>`).join("");
+  $("#gridEmpty").hidden=list.length>0;
+}
+$("#grid").onclick=e=>{const t=e.target.closest("[data-go]");if(!t)return;setMode("foryou");
+  setTimeout(()=>{const el=$("#feed").querySelector(`[data-id="${t.dataset.go}"]`);if(el)el.scrollIntoView()},30)};
+/* nav */
+function showPage(name){
+  ["discover","inbox","profile"].forEach(p=>$("#"+p+"Page").classList.toggle("open",p===name));
+  $$("#nav button[data-page]").forEach(b=>b.classList.toggle("on",b.dataset.page===name));
+  $("#top").style.display=name==="home"?"flex":"none";
+}
+$$("#nav button[data-page]").forEach(b=>b.onclick=()=>showPage(b.dataset.page));
+$("#topSearch").onclick=()=>{showPage("discover");setTimeout(()=>$("#searchInput").focus(),150)};
+/* profile */
+function updateStats(){$("#stFollowing").textContent=following.size;$("#stLikes").textContent=liked.size;
+  $("#stPosts").textContent=uploads.length;$("#myName").textContent=profile.name;
+  $("#myHandle").textContent="@"+profile.handle;$("#myAvatar").textContent=(profile.name||"م")[0];
+  $("#nameField").value=profile.name;$("#handleField").value=profile.handle}
+$("#saveProfile").onclick=()=>{const n=$("#nameField").value.trim(),h=$("#handleField").value.trim().replace(/^@/,"").replace(/\s+/g,"_");
+  if(!n||!h)return toast("اكتب الاسم واسم المستخدم");
+  profile={name:n,handle:h};store.set("profile",profile);
+  uploads.forEach(p=>{p.handle=h;p.name=n});updateStats();renderFeed(currentId);toast(token?"اسم حسابك الحقيقي ثابت على الخادم":"انحفظ على جوالك، اعمل حسابًا حقيقيًا عشان الناس تشوفك")};
+$("#myUploadsBtn").onclick=()=>{if(!uploads.length)return toast("لسا ما نشرت شي، اضغط + وانشر أول فيديو");
+  setMode("foryou");setTimeout(()=>{const el=$("#feed").querySelector(`[data-id="${uploads[0].id}"]`);if(el)el.scrollIntoView()},30)};
+/* upload + IndexedDB persistence */
+let pickedFile=null;
+$("#createBtn").onclick=()=>$("#uploadWrap").classList.add("open");
+$("#pickFile").onclick=()=>$("#fileInput").click();
+$("#fileInput").onchange=e=>{pickedFile=e.target.files[0]||null;
+  $("#pickedName").textContent=pickedFile?("اخترت: "+pickedFile.name):"";
+  const b=$("#publishBtn");b.disabled=!pickedFile;b.style.opacity=pickedFile?1:.45};
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open("lamha",1);
+  r.onupgradeneeded=()=>r.result.createObjectStore("posts",{keyPath:"id"});
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idbPut(rec){try{const db=await idb();db.transaction("posts","readwrite").objectStore("posts").put(rec)}catch(e){}}
+async function idbAll(){try{const db=await idb();return await new Promise(res=>{
+  const q=db.transaction("posts").objectStore("posts").getAll();
+  q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res([])})}catch(e){return[]}}
+function fileToDataURL(file){return new Promise((res,rej)=>{const r=new FileReader();
+  r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file)})}
+async function shrinkImage(file){
+  try{const url=URL.createObjectURL(file),img=new Image();
+    await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url});
+    const scale=Math.min(1,1080/Math.max(img.width,img.height));
+    if(scale>=1&&file.size<900000)return fileToDataURL(file);
+    const c=document.createElement("canvas");
+    c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    return c.toDataURL("image/jpeg",.82);
+  }catch(e){return fileToDataURL(file)}
+}
+$("#publishBtn").onclick=async()=>{
+  if(!pickedFile)return;
+  if(!token){$("#uploadWrap").classList.remove("open");$("#authWrap").classList.add("open");
+    return toast("اعمل حسابك الحقيقي أولًا عشان الناس تشوف منشورك")}
+  const kind=pickedFile.type.startsWith("video")?"video":"image";
+  const limit=kind==="video"?8*1024*1024:12*1024*1024;
+  if(pickedFile.size>limit)return toast(kind==="video"?"الفيديو أكبر من 8 ميجا، اختر مقطعًا أقصر":"الصورة كبيرة كثير، اختر صورة ثانية");
+  const cap=$("#uploadCaption").value.trim()||"منشوري على لمحة";
+  const tags=(cap.match(/#\S+/g)||[]).join(" ");
+  const btn=$("#publishBtn");btn.disabled=true;btn.textContent="جارٍ النشر للناس…";
+  try{
+    const media=kind==="image"?await shrinkImage(pickedFile):await fileToDataURL(pickedFile);
+    const d=await api("/api/lamha/posts",{method:"POST",
+      body:JSON.stringify({cap,tags,kind,media})});
+    const post=serverPost(d.post);
+    uploads.unshift(post);posts=[post,...posts.filter(p=>p.id!==post.id)];
+    pickedFile=null;$("#fileInput").value="";$("#uploadCaption").value="";$("#pickedName").textContent="";
+    $("#uploadWrap").classList.remove("open");setMode("foryou");
+    toast("اننشر منشورك 🎉 يراه الناس الآن");
+    loadFeed(true);
+  }catch(e){toast(e.message)}
+  btn.disabled=false;btn.textContent="نشر الآن";btn.style.opacity=pickedFile?1:.45;
+};
+$("#authBtn").onclick=()=>{$("#authName").value=profile.name;$("#authHandle").value=profile.handle;
+  $("#authWrap").classList.add("open")};
+$("#registerBtn").onclick=()=>doAuth(true);
+$("#loginBtn").onclick=()=>doAuth(false);
+$("#logoutBtn").onclick=()=>{token=null;serverMe=null;store.set("token",null);store.set("serverMe",null);
+  updateAuthUI();toast("سجّلت خروجك");loadFeed(true)};
+updateAuthUI();renderFeed();loadFeed(true);
+</script>
+</body>
+</html>
