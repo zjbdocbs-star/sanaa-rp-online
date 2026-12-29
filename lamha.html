@@ -224,6 +224,9 @@ label{font-size:13px;color:var(--mut);font-weight:800}
 #toast.show{opacity:1;transform:translateX(50%)}
 #settingsGear{position:absolute;z-index:3;top:calc(8px + env(safe-area-inset-top));left:12px;width:42px;height:42px;border-radius:50%;background:#000a;color:#fff;font-size:22px;display:grid;place-items:center}
 #switchAccountBtn{position:absolute;z-index:3;top:calc(8px + env(safe-area-inset-top));left:62px;height:42px;padding:0 14px;border-radius:99px;background:#000a;color:#fff;font-size:14px;font-weight:1000;display:grid;place-items:center}
+#authSaved{margin:0 0 16px;padding:12px 14px;border:1px solid #00c2a866;border-radius:16px;background:#00c2a814}
+#authSaved b.t{display:block;font-size:16px;margin-bottom:4px}
+#authSaved .switchAcctRow{color:inherit}
 .switchAcctRow{cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;text-align:right;padding:13px 2px;border-bottom:1px solid #ffffff14;color:#fff}
 .switchAcctRow .avatar{width:54px;height:54px;font-size:23px;flex:0 0 auto;overflow:hidden;padding:0}
 .switchAcctRow .avatar img{width:100%;height:100%;object-fit:cover;display:block}
@@ -683,6 +686,7 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
       </div>
       <h2 class="authTitle">أنشئ حسابك الجديد</h2>
       <p class="authSub">منصة عالمية 🌍 انضم من دولتك وشارك لحظاتك مع كل العالم في لمحة بصر ✨</p>
+      <div id="authSaved" hidden></div>
       <button id="googleBtn" type="button"><span>افتح حسابك أو ادخل بجوجل</span><span class="g">G</span></button>
       <div class="authOr">أو</div>
       <p class="authNote" style="margin:2px 0 10px">👤 اسمك يضيفه التطبيق تلقائيًا، ما تحتاج تكتبه هنا. لو تبغى تعدّله بنفسك، عدّله من إعدادات الشخصية بس.</p>
@@ -897,17 +901,41 @@ function savedAccounts(){
   const seen=new Set();
   return list.filter(a=>a&&a.handle&&!seen.has(a.handle)&&seen.add(a.handle)).slice(0,MAX_SAVED_ACCOUNTS);
 }
+/* Mohammed: accounts disappeared. One cause: each saved account kept
+   the avatar+cover data URLs twice (me + profile), so 3 accounts could
+   exceed the WebView localStorage quota and the save failed silently.
+   Saved accounts are now slim (picture lives once, in profile) and
+   persist sheds cover, then avatar, then snapshot before giving up,
+   so the account itself always fits. */
+function slimSavedAccount(a,level){
+  if(!a)return a;
+  const out=Object.assign({},a);
+  if(out.me){out.me=Object.assign({},out.me);delete out.me.avatar;delete out.me.cover}
+  if(out.profile){out.profile=Object.assign({},out.profile);
+    if(level>=1)out.profile.cover="";
+    if(level>=2)out.profile.avatar="";
+    if(level>=3)out.profile=null}
+  return out;
+}
 function persistSavedAccounts(list){
   list=(list||[]).slice(0,MAX_SAVED_ACCOUNTS);
-  const ok=store.set("savedAccounts",list);
-  const active=list.find(a=>a.handle===store.get("activeSavedHandle",null))||null;
-  store.set("savedAccount",active);
-  return ok;
+  for(let level=0;level<=3;level++){
+    const slim=list.map(a=>slimSavedAccount(a,level));
+    if(store.set("savedAccounts",slim)){
+      const active=slim.find(a=>a.handle===store.get("activeSavedHandle",null))||slim[0]||null;
+      store.set("savedAccount",active);
+      return true;
+    }
+  }
+  return false;
 }
 function savedAccount(){
+  const list=savedAccounts();if(!list.length)return null;
   const active=store.get("activeSavedHandle",null);
-  if(!active)return null;
-  return savedAccounts().find(a=>a.handle===active)||null;
+  const found=list.find(a=>a.handle===active);
+  if(found)return found;
+  store.set("activeSavedHandle",list[0].handle);
+  return list[0];
 }
 function accountLimitReached(handle,email){
   const list=savedAccounts();
@@ -942,12 +970,7 @@ function saveAccountForever(me,password,country,language,sessionToken){
     profile:snapshotProfile(me)||prev.profile||null,at:Date.now()};
   store.set("activeSavedHandle",me.handle);
   const next=[acc,...list.filter(a=>a.handle!==me.handle)];
-  if(persistSavedAccounts(next)&&savedAccount()&&savedAccount().handle===me.handle)return true;
-  /* storage full (big cover): keep the account itself, drop the cover */
-  if(acc.profile)acc.profile.cover="";
-  if(persistSavedAccounts(next))return true;
-  if(acc.profile){acc.profile.avatar="";return persistSavedAccounts(next)}
-  return false;
+  return persistSavedAccounts(next)&&savedAccounts().some(a=>a.handle===me.handle);
 }
 function refreshSavedSnapshot(){
   const acc=savedAccount();
@@ -1036,6 +1059,41 @@ async function restoreSavedAccount(announce,targetHandle){
     finally{restoringAccount=false}
   })();
   try{return await restorePromise}finally{restorePromise=null}
+}
+/* After the free server wipes itself, only the active account used to
+   come back; other saved accounts stayed missing on the server until
+   tapped. Now every saved password account is silently logged in /
+   re-created in the background, without switching the current one.
+   Google-only accounts still need one Google tap. */
+let restoringAllAt=0;
+async function restoreAllSavedAccounts(){
+  if(Date.now()-restoringAllAt<10*60*1000)return;
+  restoringAllAt=Date.now();
+  for(const acc of savedAccounts()){
+    if(!acc.password||acc.provider==="google")continue;
+    if(serverMe&&acc.handle===serverMe.handle)continue;
+    const body={name:acc.name||acc.handle,handle:acc.handle,email:acc.email||"",
+      password:acc.password,country:acc.country||"YE",language:acc.language||"ar"};
+    try{
+      let d=null;
+      try{d=await api("/api/lamha/login",{keepAuth:true,noAuth:true,method:"POST",body:JSON.stringify(body)})}
+      catch(e){
+        if(e.status===401&&acc.email){
+          try{d=await api("/api/lamha/register",{keepAuth:true,noAuth:true,method:"POST",body:JSON.stringify(body)})}
+          catch(e2){if(e2.status===409)
+            d=await api("/api/lamha/login",{keepAuth:true,noAuth:true,method:"POST",
+              body:JSON.stringify(Object.assign({},body,{handle:""}))}).catch(()=>null)}
+        }
+      }
+      if(d&&d.me&&d.me.handle===acc.handle){
+        const cur=savedAccounts();
+        const i=cur.findIndex(a=>a.handle===acc.handle);
+        if(i>=0){cur[i]=Object.assign({},cur[i],{token:d.token,
+          name:d.me.name||cur[i].name,email:d.me.email||cur[i].email});
+          persistSavedAccounts(cur)}
+      }
+    }catch(e){}
+  }
 }
 async function api(path,opts){
   opts=opts||{};opts.headers=Object.assign({"Content-Type":"application/json"},opts.headers||{});
@@ -1319,7 +1377,10 @@ async function loadFeed(silent){
       if(await restoreSavedAccount(true))return loadFeed(true);
       if(token&&expireSession()&&!sessionNoticeShown){
         sessionNoticeShown=true;
-        setTimeout(()=>{openAuth();toast(SESSION_DEAD_MSG)},600);
+        setTimeout(()=>{
+          if(savedAccounts().length){openSwitchAccounts();
+            toast("الخادم المجاني صفّر حساباته، بس حساباتك محفوظة على جوالك ما اختفت — اضغط حسابك ويرجع فورًا")}
+          else{openAuth();toast(SESSION_DEAD_MSG)}},600);
       }
     }
     realAccounts=d.accounts||[];liveRooms=d.lives||[];
@@ -1340,6 +1401,7 @@ async function loadFeed(silent){
     else renderFeed(currentId);
     updateAuthUI();
     syncPendingProfile(true);
+    restoreAllSavedAccounts();
     vaultSync(real);
     flushSupportPending();
     if(!silent)toast(real.length?("وصلت منشورات الناس الحقيقية: "+real.length):"الخادم شغال، ولسا ما في منشورات حقيقية");
@@ -2608,7 +2670,25 @@ $("#publishBtn").onclick=async()=>{
   }
   btn.disabled=false;btn.textContent="نشر";btn.style.opacity=pickedFile?1:.45;
 };
+function renderAuthSaved(){
+  const box=$("#authSaved");if(!box)return;
+  const list=savedAccounts();
+  if(!list.length){box.hidden=true;box.innerHTML="";return}
+  box.hidden=false;
+  box.innerHTML='<b class="t">حساباتك المحفوظة على جوالك — ما اختفت ✓ اضغط حسابك ويرجع فورًا</b>'+
+    list.map(a=>{
+      const av=a.profile&&a.profile.avatar;
+      const initial=esc((a.name||a.handle||"؟").trim().charAt(0)||"؟");
+      return `<div class="switchAcctRow" data-auth-switch="${esc(a.handle)}" role="button" tabindex="0">
+        <span class="avatar" style="background:linear-gradient(135deg,#00c2a8,#ffb52e)">${av?`<img src="${esc(av)}" alt="">`:initial}</span>
+        <span style="flex:1;min-width:0"><b>${esc(a.name||a.handle)}</b><small>@${esc(a.handle)}${a.provider==="google"?" · G جوجل":""}</small></span>
+        <button class="switchAcctState other" data-auth-switch="${esc(a.handle)}">ادخل</button></div>`}).join("");
+  $$("#authSaved [data-auth-switch]").forEach(el=>el.onclick=e=>{
+    e.stopPropagation();$("#authWrap").classList.remove("open");
+    switchToAccount(el.dataset.authSwitch)});
+}
 function openAuth(blank){const last=blank?{}:(store.get("lastAccount",{})||{});
+  renderAuthSaved();
   /* no name field here: the app adds the name automatically, and it is
      edited only from profile settings */
   $("#authHandle").value=blank?"":(profile.handle||last.handle||"");
@@ -2807,8 +2887,7 @@ function doLogout(){
   const current=serverMe&&serverMe.handle;
   token=null;serverMe=null;viewing=null;profilePosts=[];profile={name:"زائر",handle:""};
   store.set("token",null);store.set("serverMe",null);
-  if(current)removeSavedAccount(current);
-  renderProfile();updateAuthUI();toast("سجّلت خروجك");loadFeed(true)};
+  renderProfile();updateAuthUI();toast("سجّلت خروجك، وحسابك باقٍ محفوظًا في «تبديل الحساب»");loadFeed(true)};
 /* ===== كل شيء في فيديوهات محمد (2026-12-29) بهوية لمحة الأصلية =====
    v1: موجز + إعجاب/تعليق/حفظ/مشاركة «إرسال إلى» + LIVE
    v3: الإعدادات والخصوصية بقائمتها الكاملة + الحساب + إدارة المنشورات
