@@ -555,6 +555,7 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
     </div>
     <div class="setGroup">الدعم وحول التطبيق</div>
     <div class="setList">
+      <button class="setRow" data-set="complaints"><span>📣 برنامج الشكاوى<small>قدّم شكوى على حساب أو منشور أو رسالة، مربوطة بالدعم والمساعدة</small></span><span>‹</span></button>
       <button class="setRow" data-set="help"><span>🛟 الدعم والمساعدة<small>اكتب أي مشكلة، تصل لمساعد محمد ويرد عليك ويحسّنها</small></span><span>‹</span></button>
       <button class="setRow" data-set="privacyCenter"><span>🔐 مركز الخصوصية</span><span>‹</span></button>
       <button class="setRow" data-set="terms"><span>📄 الشروط والسياسات</span><span>‹</span></button>
@@ -2932,7 +2933,7 @@ function bindSub(){
    instant route. No AI was added back (Mohammed removed it) and no
    fake auto-reply is shown. If the live server is still old/asleep,
    the report is kept on the phone and re-sent automatically. */
-const LAMHA_APP_VERSION="2.49.0";
+const LAMHA_APP_VERSION="2.52.0";
 const SUPPORT_CATEGORIES=["مشكلة في الحساب","مشكلة في النشر","مشكلة في الفيديو أو الصوت","مشكلة في البث","مشكلة في الرسائل","اقتراح تحسين","مشكلة ثانية"];
 function supportStatusLabel(st){
   return {received:"📥 وصل البلاغ",reviewing:"🔎 المساعد يراجعه ويحسّنه",
@@ -2941,7 +2942,9 @@ function supportStatusLabel(st){
 }
 function supportPending(){const v=store.get("supportPending",[]);return Array.isArray(v)?v:[]}
 function supportReportText(t){
-  return "بلاغ دعم لمحة "+(t.id||"")+"\nالنوع: "+t.category+"\nالمشكلة: "+t.message+
+  return (t.kind==="complaint"?"شكوى لمحة ":"بلاغ دعم لمحة ")+(t.id||"")+"\nالنوع: "+t.category+
+    (t.target?"\nالشكوى ضد: "+t.target:"")+(t.priority?"\nالأولوية: "+t.priority:"")+
+    (t.desiredAction?"\nالإجراء المطلوب: "+t.desiredAction:"")+"\nالمشكلة: "+t.message+
     (t.steps?"\nوش صار بالضبط: "+t.steps:"")+
     "\nالحساب: "+((serverMe&&("@"+serverMe.handle))||"زائر")+
     "\nإصدار لمحة: "+LAMHA_APP_VERSION+
@@ -2962,7 +2965,7 @@ async function flushSupportPending(){
   const left=[];let sent=0;
   for(const t of pending){
     try{await api("/api/lamha/support",{keepAuth:true,method:"POST",
-      body:JSON.stringify({category:t.category,message:t.message,steps:t.steps,diagnostics:t.diagnostics})});sent++}
+      body:JSON.stringify({kind:t.kind,category:t.category,complaintType:t.complaintType,target:t.target,priority:t.priority,desiredAction:t.desiredAction,message:t.message,steps:t.steps,diagnostics:t.diagnostics})});sent++}
     catch(e){left.push(t)}
   }
   store.set("supportPending",left);
@@ -2979,7 +2982,8 @@ async function openSupport(){
   const pending=supportPending().map(t=>Object.assign({},t,{status:"pending"}));
   const all=[...pending,...mine];
   const ticketHTML=t=>`<div style="border:1px solid #ffffff22;border-radius:14px;padding:12px;margin:10px 0">
-    <b>${esc(t.id||"بلاغ محفوظ")}</b> · ${esc(t.category)}<br>
+    <b>${esc(t.id||"بلاغ محفوظ")}</b> · ${t.kind==="complaint"?"📣 ":""}${esc(t.category)}${t.priority?` · أولوية ${esc(t.priority)}`:""}<br>
+    ${t.target?`<small style="color:var(--mut)">الشكوى ضد: ${esc(t.target)}</small><br>`:""}
     <span>${esc(t.message)}</span><br>
     <small style="color:var(--mut)">${esc(supportStatusLabel(t.status))}</small>
     ${t.reply?`<div style="background:#00c2a822;border-radius:10px;padding:10px;margin-top:8px"><b>رد مساعد محمد:</b><br>${esc(t.reply)}</div>`:""}
@@ -2987,6 +2991,10 @@ async function openSupport(){
   subOpen("🛟 الدعم والمساعدة",`
     <p style="line-height:1.9">هذا الدعم مربوط بمساعد محمد. اكتب أي مشكلة واضغط إرسال: يصير لها رقم بلاغ، وأرد عليك هنا وأقوم بتحسينها في لمحة.</p>
     <p style="color:var(--mut);line-height:1.9">بصراحة: الخادم المجاني ما يقدر يناديني وحده لحظة الإرسال، فالبلاغ ينتظر في قائمة الدعم حتى أقرأه. تبغاه يوصلني الآن؟ بعد الإرسال اضغط «انسخ البلاغ لي في المحادثة» والصقه لي، وأرد عليك وأحسّنه.</p>
+    <button class="primary" id="supportComplaints">📣 برنامج الشكاوى — قدّم شكوى وتابعها هنا</button>
+    <div style="height:8px"></div>
+    <button class="ghost" id="supportComplaintsApp">📱 تطبيق شكاوى لمحة — أي شكوى من هنا تجي فيه</button>
+    <div style="height:14px"></div>
     <label>نوع المشكلة</label>
     <select class="field" id="supportCategory">${SUPPORT_CATEGORIES.map(c=>`<option>${c}</option>`).join("")}</select>
     <label>وش المشكلة؟</label>
@@ -3006,6 +3014,8 @@ async function openSupport(){
   const byId={};all.forEach(t=>byId[t.id||""]=t);
   $$("#subBody [data-support-share]").forEach(b=>b.onclick=()=>shareSupportReport(byId[b.dataset.supportShare]||{}));
   $("#supportRefresh").onclick=()=>openSupport();
+  $("#supportComplaints").onclick=()=>openComplaints();
+  $("#supportComplaintsApp").onclick=()=>openComplaintsApp();
   $("#supportSend").onclick=async()=>{
     const category=$("#supportCategory").value;
     const message=$("#supportMessage").value.trim();
@@ -3030,6 +3040,93 @@ async function openSupport(){
   };
 }
 
+
+/* Mohammed: "صمم لي برنامج اشكوي وا اربطه با ادعم المساعدة".
+   Complaints program linked to support/help: a complaint goes to the
+   same assistant queue as a support ticket (kind:"complaint") with
+   type/target/priority/desired action, and its status + the
+   assistant's reply are tracked here and in support/help. Offline /
+   old-server complaints are kept on the phone and re-sent. */
+const COMPLAINT_TYPES=["شكوى على حساب","شكوى على منشور أو فيديو","شكوى على تعليق","شكوى على رسالة خاصة","شكوى على بث مباشر","إساءة أو تحرش","انتحال شخصية","محتوى مسيء","مشكلة تقنية","شكوى ثانية"];
+const COMPLAINT_PRIORITIES=["عادية","مهمة","عاجلة"];
+const COMPLAINT_DESIRED=["مراجعة الشكوى","حذف المحتوى","حظر الحساب","التواصل معي","تحسين المشكلة"];
+/* Mohammed: a dedicated complaints app for Lamha; any complaint from
+   Lamha lands in its inbox because both use the same support queue. */
+function openComplaintsApp(){
+  if(window.LamhaNative&&LamhaNative.openExternal&&LamhaNative.openExternal("lamha-complaints://open"))return;
+  toast("تطبيق شكاوى لمحة لسا مو مثبّت على جوالك، ثبّته وبيفتح من هنا. شكواك من هنا توصل لقائمة الدعم نفسها.");
+}
+async function openComplaints(){
+  subOpen("📣 برنامج الشكاوى","أجهّز شكاواك…");
+  await flushSupportPending();
+  let mine=[];
+  if(token){try{const d=await api("/api/lamha/support/mine",{keepAuth:true});mine=d.tickets||[];
+    store.set("supportMine",mine)}catch(e){mine=store.get("supportMine",[])||[]}}
+  else mine=store.get("supportMine",[])||[];
+  const pending=supportPending().map(t=>Object.assign({},t,{status:"pending"}));
+  const all=[...pending,...mine].filter(t=>t.kind==="complaint");
+  const ticketHTML=t=>`<div style="border:1px solid #ffffff22;border-radius:14px;padding:12px;margin:10px 0">
+    <b>${esc(t.id||"شكوى محفوظة")}</b> · 📣 ${esc(t.category)}${t.priority?` · أولوية ${esc(t.priority)}`:""}<br>
+    ${t.target?`<small style="color:var(--mut)">الشكوى ضد: ${esc(t.target)}</small><br>`:""}
+    <span>${esc(t.message)}</span><br>
+    <small style="color:var(--mut)">${esc(supportStatusLabel(t.status))}${t.desiredAction?` · الإجراء المطلوب: ${esc(t.desiredAction)}`:""}</small>
+    ${t.reply?`<div style="background:#00c2a822;border-radius:10px;padding:10px;margin-top:8px"><b>رد مساعد محمد:</b><br>${esc(t.reply)}</div>`:""}
+    <div class="chipRow"><button data-complaint-share="${esc(t.id||"")}">📋 انسخ الشكوى لي في المحادثة</button></div></div>`;
+  subOpen("📣 برنامج الشكاوى",`
+    <p style="line-height:1.9">برنامج الشكاوى مربوط بالدعم والمساعدة: شكواك تصل لمساعد محمد برقم شكوى، ويرد عليك هنا ويقوم بتحسين المشكلة، وتقدر تتابع حالتها هنا وفي «الدعم والمساعدة».</p>
+    <p style="color:var(--mut);line-height:1.9">بصراحة: الخادم المجاني ينام بعد نحو 15 دقيقة خمول فأول إرسال قد ينتظر نحو دقيقة، وقرصه مؤقت فقد تُصفَّر الشكاوى على الخادم عند إعادة نشره أو تشغيله — نسختك تبقى على جوالك وتُعاد إرسالها، وزر النسخ يوصلها لمساعد محمد في المحادثة الآن. ما في رد تلقائي وهمي.</p>
+    <label>نوع الشكوى</label>
+    <select class="field" id="complaintType">${COMPLAINT_TYPES.map(c=>`<option>${c}</option>`).join("")}</select>
+    <label>الشكوى ضد من؟ (@المعرّف أو رابط المنشور، اختياري)</label>
+    <input class="field" id="complaintTarget" maxlength="200" placeholder="@المعرّف أو رابط…">
+    <label>أولوية الشكوى</label>
+    <select class="field" id="complaintPriority">${COMPLAINT_PRIORITIES.map(c=>`<option>${c}</option>`).join("")}</select>
+    <label>وش الشكوى؟</label>
+    <textarea class="field" id="complaintMessage" maxlength="1200" rows="4" placeholder="اكتب شكواك بكلمات واضحة…"></textarea>
+    <label>وش صار بالضبط؟ (اختياري)</label>
+    <textarea class="field" id="complaintSteps" maxlength="1200" rows="3" placeholder="متى صار، ووين، ووش ظهر لك…"></textarea>
+    <label>وش الإجراء اللي تريده؟</label>
+    <select class="field" id="complaintDesired">${COMPLAINT_DESIRED.map(c=>`<option>${c}</option>`).join("")}</select>
+    <button class="primary" id="complaintSend">📣 أرسل الشكوى لمساعد محمد</button>
+    <div style="height:8px"></div>
+    <button class="ghost" id="complaintSupport">🛟 الدعم والمساعدة</button>
+    <button class="ghost" id="complaintApp">📱 افتح تطبيق شكاوى لمحة</button>
+    <button class="ghost" id="complaintRefresh">🔄 حدّث شكاواي وردود الدعم</button>
+    <h3 style="text-align:right">شكاواي وردود المساعد</h3>
+    ${all.length?all.map(ticketHTML).join(""):`<div class="empty">لسا ما قدّمت أي شكوى. اكتب شكواك فوق واضغط إرسال.</div>`}`);
+  const byId={};all.forEach(t=>byId[t.id||""]=t);
+  $$("#subBody [data-complaint-share]").forEach(b=>b.onclick=()=>shareSupportReport(byId[b.dataset.complaintShare]||{}));
+  $("#complaintSupport").onclick=()=>openSupport();
+  $("#complaintApp").onclick=()=>openComplaintsApp();
+  $("#complaintRefresh").onclick=()=>openComplaints();
+  $("#complaintSend").onclick=async()=>{
+    const complaintType=$("#complaintType").value;
+    const target=$("#complaintTarget").value.trim();
+    const priority=$("#complaintPriority").value;
+    const message=$("#complaintMessage").value.trim();
+    const steps=$("#complaintSteps").value.trim();
+    const desiredAction=$("#complaintDesired").value;
+    if(message.length<5)return toast("اكتب الشكوى بكلمات واضحة عشان أقدر أتابعها وأحسّنها");
+    const payload={kind:"complaint",category:complaintType,complaintType,target,priority,desiredAction,message,steps,
+      diagnostics:{appVersion:LAMHA_APP_VERSION,page:"complaints",
+      platform:(navigator.userAgent||"").slice(0,60),
+      country:(serverMe&&serverMe.country)||"",language:(serverMe&&serverMe.language)||""}};
+    const btn=$("#complaintSend");btn.disabled=true;btn.textContent="جارٍ إرسال الشكوى…";
+    try{
+      const d=await api("/api/lamha/support",{keepAuth:true,method:"POST",body:JSON.stringify(payload)});
+      toast("وصلت شكواك لمساعد محمد ✓ رقمها "+d.ticket.id);
+      await openComplaints();
+      shareSupportReport(d.ticket);
+    }catch(e){
+      const local=Object.assign({id:"محفوظ-"+Date.now().toString(36).toUpperCase(),at:Date.now()},payload);
+      store.set("supportPending",[local,...supportPending()].slice(0,20));
+      toast(e.status===404?"الخادم الحي لسا قديم: انحفظت شكواك على جوالك وبتُرسل أول ما يتحدث. انسخها لي في المحادثة عشان توصلني الآن"
+        :"ما رد الخادم: انحفظت شكواك على جوالك وبتُرسل تلقائيًا. انسخها لي في المحادثة عشان توصلني الآن");
+      await openComplaints();
+    }
+  };
+}
+
 let currentSetting=null;
 const NOT_BUILT=t=>`<div class="empty"><div class="big">🛠</div><b style="color:#fff">${t}</b><br>لسا ما انبنت في لمحة، وما أرسم لك زرًا وهميًا يدّعي أنها تشتغل.<br>اللي يشتغل حقيقيًا موجود في باقي الإعدادات.</div>`;
 async function openSetting(name){
@@ -3037,6 +3134,7 @@ async function openSetting(name){
   const needAuth=()=>{if(token)return false;$("#subWrap").classList.remove("open");$("#authWrap").classList.add("open");toast("اعمل حسابك الحقيقي أولًا");return true};
   if(name==="live"){openLive();return}
   if(name==="help"){openSupport();return}
+  if(name==="complaints"){openComplaints();return}
   if(name==="managePosts"){
     if(needAuth())return;
     subOpen("🎬 إدارة المنشورات", uploads.length?uploads.map(p=>`

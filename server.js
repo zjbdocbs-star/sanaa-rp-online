@@ -497,6 +497,14 @@ const lamhaSessions = new Map(); // sha256(token) -> handleKey
    on the phone and can re-send it. */
 const LAMHA_SUPPORT_CATEGORIES = ['مشكلة في الحساب','مشكلة في النشر','مشكلة في الفيديو أو الصوت','مشكلة في البث','مشكلة في الرسائل','اقتراح تحسين','مشكلة ثانية'];
 const LAMHA_SUPPORT_STATUSES = ['received','reviewing','needs_info','fixed','closed'];
+/* Complaints program (Mohammed: "صمم لي برنامج اشكوي وا اربطه با
+   ادعم المساعدة"): a complaint is a support ticket with kind
+   'complaint' plus type/target/priority/desired action, so it lands
+   in the same assistant queue and the sender tracks status + reply
+   in support/help. */
+const LAMHA_COMPLAINT_TYPES = ['شكوى على حساب','شكوى على منشور أو فيديو','شكوى على تعليق','شكوى على رسالة خاصة','شكوى على بث مباشر','إساءة أو تحرش','انتحال شخصية','محتوى مسيء','مشكلة تقنية','شكوى ثانية'];
+const LAMHA_COMPLAINT_PRIORITIES = ['عادية','مهمة','عاجلة'];
+const LAMHA_COMPLAINT_DESIRED = ['مراجعة الشكوى','حذف المحتوى','حظر الحساب','التواصل معي','تحسين المشكلة'];
 const lamhaSupportAttempts = new Map();
 function lamhaSupportRateLimited(req, me) {
   const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
@@ -521,7 +529,9 @@ function lamhaCleanDiagnostics(v) {
   return out;
 }
 function lamhaPublicTicket(t, admin) {
-  return { id: t.id, category: t.category, message: t.message, steps: t.steps || '',
+  return { id: t.id, kind: t.kind || 'support', category: t.category, message: t.message, steps: t.steps || '',
+    complaintType: t.complaintType || '', target: t.target || '', priority: t.priority || '',
+    desiredAction: t.desiredAction || '',
     status: t.status, reply: t.reply || '', assignee: t.assignee,
     handle: admin ? t.handle : undefined, name: admin ? t.name : undefined,
     diagnostics: admin ? (t.diagnostics || {}) : undefined,
@@ -1038,7 +1048,16 @@ async function handleLamha(req, res, pathname) {
     if (lamhaSupportRateLimited(req, me))
       return sendJson(res, 429, { ok: false, error: 'بلاغات كثيرة في ساعة واحدة، انتظر شوي وجرّب مرة ثانية' });
     let body; try { body = await readJsonBody(req, 16384); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
-    const category = LAMHA_SUPPORT_CATEGORIES.includes(body.category) ? body.category : 'مشكلة ثانية';
+    const kind = body.kind === 'complaint' ? 'complaint' : 'support';
+    const complaintType = kind === 'complaint'
+      ? (LAMHA_COMPLAINT_TYPES.includes(body.complaintType) ? body.complaintType : 'شكوى ثانية') : '';
+    const category = kind === 'complaint' ? complaintType
+      : (LAMHA_SUPPORT_CATEGORIES.includes(body.category) ? body.category : 'مشكلة ثانية');
+    const target = kind === 'complaint' ? cleanText(body.target || '', 200) : '';
+    const priority = kind === 'complaint'
+      ? (LAMHA_COMPLAINT_PRIORITIES.includes(body.priority) ? body.priority : 'عادية') : '';
+    const desiredAction = kind === 'complaint'
+      ? (LAMHA_COMPLAINT_DESIRED.includes(body.desiredAction) ? body.desiredAction : 'مراجعة الشكوى') : '';
     const message = cleanText(body.message || '', 1200);
     const steps = cleanText(body.steps || '', 1200);
     if (message.length < 5)
@@ -1046,7 +1065,7 @@ async function handleLamha(req, res, pathname) {
     const now = Date.now();
     const ticket = { id: 'LH-' + crypto.randomBytes(4).toString('hex').toUpperCase(),
       handle: me ? me.handle : '', name: me ? me.name : cleanText(body.name || 'زائر', 30),
-      category, message, steps, diagnostics: lamhaCleanDiagnostics(body.diagnostics),
+      kind, category, complaintType, target, priority, desiredAction, message, steps, diagnostics: lamhaCleanDiagnostics(body.diagnostics),
       status: 'received', reply: '', assignee: 'مساعد محمد', at: now, updatedAt: now };
     lamha.supportTickets.push(ticket);
     if (lamha.supportTickets.length > 500) lamha.supportTickets = lamha.supportTickets.slice(-500);
@@ -1479,7 +1498,7 @@ const server = http.createServer(async (req, res) => {
     });
   } else if (pathname === '/health') {
     sendJson(res, 200, { ok: true, version: 'online-3', players: players.size,
-      accounts: Object.keys(accounts).length, lamhaUsers: Object.keys(lamha.users).length, lamhaPosts: lamha.posts.length, lamhaLives: lamhaLiveList().length, lamhaMessages: true, lamhaGlobal: true, lamhaReposts: true, lamhaAccountSwitchLimit: 3, lamhaUniqueEmail: true, lamhaPostGridCover: true, lamhaFeedDisplayName: true, lamhaProfileNoCountryLanguage: true, lamhaSupport: true, lamhaAccountsNeverVanish: true, lamhaSupportAdminConfigured: lamhaSupportAdminConfigured(), lamhaSupportTickets: lamha.supportTickets.length, lamhaGoogle: true, lamhaGoogleConfigured: lamhaGoogleConfigured(), lamhaVideoMaxBytes: LAMHA_VIDEO_MAX_BYTES, lamhaMediaBudgetBytes: LAMHA_MEDIA_BUDGET_BYTES, factionLeaders: factionLeaders(),
+      accounts: Object.keys(accounts).length, lamhaUsers: Object.keys(lamha.users).length, lamhaPosts: lamha.posts.length, lamhaLives: lamhaLiveList().length, lamhaMessages: true, lamhaGlobal: true, lamhaReposts: true, lamhaAccountSwitchLimit: 3, lamhaUniqueEmail: true, lamhaPostGridCover: true, lamhaFeedDisplayName: true, lamhaProfileNoCountryLanguage: true, lamhaSupport: true, lamhaComplaints: true, lamhaComplaintsApp: true, lamhaAccountsNeverVanish: true, lamhaSupportAdminConfigured: lamhaSupportAdminConfigured(), lamhaSupportTickets: lamha.supportTickets.length, lamhaGoogle: true, lamhaGoogleConfigured: lamhaGoogleConfigured(), lamhaVideoMaxBytes: LAMHA_VIDEO_MAX_BYTES, lamhaMediaBudgetBytes: LAMHA_MEDIA_BUDGET_BYTES, factionLeaders: factionLeaders(),
       uptimeSec: Math.floor((Date.now() - SERVER_STARTED_AT) / 1000),
       memoryMB: Math.round(process.memoryUsage().rss / 1048576) });
   } else { res.writeHead(404); res.end('not found'); }
