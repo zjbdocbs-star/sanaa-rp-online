@@ -476,11 +476,58 @@ const LAMHA_VIDEO_MAX_BYTES = 100 * 1024 * 1024;
 const LAMHA_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
 const LAMHA_MEDIA_BUDGET_BYTES = 512 * 1024 * 1024;
 const LAMHA_VIDEO_TYPES = new Set(['video/mp4','video/webm','video/quicktime','video/3gpp','video/x-m4v','video/mpeg']);
-let lamha = { users: {}, posts: [], messages: [] };
+let lamha = { users: {}, posts: [], messages: [], supportTickets: [] };
 try { const p = JSON.parse(fs.readFileSync(LAMHA_FILE, 'utf8')); if (p && p.users && Array.isArray(p.posts)) lamha = p; } catch (e) {}
 if (!Array.isArray(lamha.messages)) lamha.messages = [];
+if (!Array.isArray(lamha.supportTickets)) lamha.supportTickets = [];
 lamha.posts = lamha.posts.filter(p => !p.mediaFile || fs.existsSync(path.join(LAMHA_MEDIA_DIR, path.basename(p.mediaFile))));
 const lamhaSessions = new Map(); // sha256(token) -> handleKey
+
+/* Mohammed: "شوف ادعم وا المساعده تربطه بك انت وا اي مشكله تقوم
+   با تحسينه" + "برسلك وانت ترد عليه وا تقوم با تحسينه". Support is
+   linked to Mohammed's assistant (Muse): every problem becomes a real
+   ticket with an id, a status and the assistant's reply, shown back to
+   the sender inside Lamha. HONEST LIMIT: the app cannot wake Muse by
+   itself on the free server; tickets wait in this queue until Muse
+   reads them (admin endpoint below, token in Render env only) or
+   Mohammed copies/shares the report into his chat with Muse, which
+   the app offers in one tap. No fake auto-reply and no AI was added
+   back (Mohammed removed it). Free-disk limit: tickets can be wiped
+   when Render restarts/redeploys, so the app also keeps the report
+   on the phone and can re-send it. */
+const LAMHA_SUPPORT_CATEGORIES = ['مشكلة في الحساب','مشكلة في النشر','مشكلة في الفيديو أو الصوت','مشكلة في البث','مشكلة في الرسائل','اقتراح تحسين','مشكلة ثانية'];
+const LAMHA_SUPPORT_STATUSES = ['received','reviewing','needs_info','fixed','closed'];
+const lamhaSupportAttempts = new Map();
+function lamhaSupportRateLimited(req, me) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const key = (me && me.handle) || ip || 'guest';
+  const now = Date.now(); let r = lamhaSupportAttempts.get(key);
+  if (!r || r.resetAt < now) { r = { count: 0, resetAt: now + 60 * 60 * 1000 }; lamhaSupportAttempts.set(key, r); }
+  r.count += 1;
+  return r.count > 20;
+}
+function lamhaSupportAdminConfigured() { return !!String(process.env.LAMHA_SUPPORT_ADMIN_TOKEN || '').trim(); }
+function lamhaSupportAdmin(req) {
+  const expected = String(process.env.LAMHA_SUPPORT_ADMIN_TOKEN || '').trim();
+  const got = String(req.headers['x-lamha-support-token'] || '').trim();
+  if (!expected || !got || expected.length !== got.length) return false;
+  try { return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(got)); } catch (e) { return false; }
+}
+function lamhaCleanDiagnostics(v) {
+  if (!v || typeof v !== 'object') return {};
+  const out = {};
+  for (const k of ['appVersion','page','platform','language','country'])
+    if (v[k] !== undefined) out[k] = cleanText(v[k], 60);
+  return out;
+}
+function lamhaPublicTicket(t, admin) {
+  return { id: t.id, category: t.category, message: t.message, steps: t.steps || '',
+    status: t.status, reply: t.reply || '', assignee: t.assignee,
+    handle: admin ? t.handle : undefined, name: admin ? t.name : undefined,
+    diagnostics: admin ? (t.diagnostics || {}) : undefined,
+    at: t.at, updatedAt: t.updatedAt };
+}
+
 function saveLamha() {
   fs.mkdirSync(path.dirname(LAMHA_FILE), { recursive: true });
   const tmp = LAMHA_FILE + '.tmp';
@@ -582,7 +629,7 @@ function lamhaPublicUser(u, me) {
 }
 function lamhaPublicPost(p, me) {
   const author = lamha.users[usernameKey(p.handle)] || {};
-  return { id: p.id, handle: p.handle, name: p.name, cap: p.cap, tags: p.tags || '',
+  return { id: p.id, handle: p.handle, name: author.name || p.name, cap: p.cap, tags: p.tags || '',
     kind: p.kind, media: p.mediaFile ? '/api/lamha/media/' + p.id : p.media, mediaBytes: p.mediaBytes || 0, at: p.at, views: p.views || 0,
     pinned: (author.pinned || []).includes(p.id), authorAvatar: author.avatar || '',
     authorCountry: lamhaCleanCountry(author.country), authorLanguage: lamhaCleanLanguage(author.language),
@@ -676,6 +723,15 @@ function lamhaRequestJson(urlString, form) {
     req.end();
   });
 }
+/* Mohammed: one email creates ONE Lamha account only, no repeats.
+   The same verified Google email links/logs into that one account; it
+   never creates a second account. */
+function lamhaEmailOwner(email) {
+  const k = String(email || '').trim().toLowerCase();
+  if (!k) return null;
+  return Object.values(lamha.users).find(u =>
+    usernameKey(u.email || '') === k || usernameKey(u.googleEmail || '') === k) || null;
+}
 function lamhaGoogleUniqueHandle(email, desired) {
   const clean = v => String(v || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 20);
   let base = clean(desired) || clean(String(email || '').split('@')[0]) || 'lamha_user';
@@ -694,7 +750,7 @@ async function lamhaGoogleAccount(claims, state) {
   if (!sub || !validEmail(email) || !verified) throw new Error('google email not verified');
   let user = Object.values(lamha.users).find(u => u.googleSub && u.googleSub === sub) || null;
   let created = false;
-  if (!user) user = Object.values(lamha.users).find(u => usernameKey(u.email || '') === email) || null;
+  if (!user) user = lamhaEmailOwner(email);
   const googleName = cleanText(claims.name || '', 30);
   const picture = /^https:\/\/[a-z0-9.-]*googleusercontent\.com\//i.test(String(claims.picture || ''))
     ? String(claims.picture).slice(0, 500) : '';
@@ -975,6 +1031,63 @@ async function handleLamha(req, res, pathname) {
     saveLamha();
     return sendJson(res, 201, { ok: true, message: pubMsg(msg) });
   }
+
+  /* Support/help linked to Mohammed's assistant: send a problem, get a
+     ticket id, and see the assistant's reply + improvement status. */
+  if (pathname === '/api/lamha/support' && req.method === 'POST') {
+    if (lamhaSupportRateLimited(req, me))
+      return sendJson(res, 429, { ok: false, error: 'بلاغات كثيرة في ساعة واحدة، انتظر شوي وجرّب مرة ثانية' });
+    let body; try { body = await readJsonBody(req, 16384); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
+    const category = LAMHA_SUPPORT_CATEGORIES.includes(body.category) ? body.category : 'مشكلة ثانية';
+    const message = cleanText(body.message || '', 1200);
+    const steps = cleanText(body.steps || '', 1200);
+    if (message.length < 5)
+      return sendJson(res, 400, { ok: false, error: 'اكتب المشكلة بكلمات واضحة عشان أقدر أحسّنها' });
+    const now = Date.now();
+    const ticket = { id: 'LH-' + crypto.randomBytes(4).toString('hex').toUpperCase(),
+      handle: me ? me.handle : '', name: me ? me.name : cleanText(body.name || 'زائر', 30),
+      category, message, steps, diagnostics: lamhaCleanDiagnostics(body.diagnostics),
+      status: 'received', reply: '', assignee: 'مساعد محمد', at: now, updatedAt: now };
+    lamha.supportTickets.push(ticket);
+    if (lamha.supportTickets.length > 500) lamha.supportTickets = lamha.supportTickets.slice(-500);
+    saveLamha();
+    return sendJson(res, 201, { ok: true, ticket: lamhaPublicTicket(ticket, false),
+      note: 'وصل بلاغك لقائمة دعم لمحة عند مساعد محمد. الرد وحالة التحسين يظهران هنا في مركز المساعدة.' });
+  }
+  if (pathname === '/api/lamha/support/mine' && req.method === 'GET') {
+    if (!me) return sendJson(res, 401, { ok: false, error: 'سجّل دخولك عشان تشوف بلاغاتك وردود الدعم' });
+    const tickets = lamha.supportTickets.filter(t => t.handle === me.handle)
+      .sort((a, b) => b.at - a.at).slice(0, 50).map(t => lamhaPublicTicket(t, false));
+    return sendJson(res, 200, { ok: true, tickets });
+  }
+  if (pathname === '/api/lamha/support/admin' && req.method === 'GET') {
+    if (!lamhaSupportAdminConfigured())
+      return sendJson(res, 503, { ok: false, code: 'SUPPORT_ADMIN_NOT_CONFIGURED',
+        error: 'قائمة الدعم موجودة، بس مفتاح قراءتها لسا ما انحط في إعدادات الخادم' });
+    if (!lamhaSupportAdmin(req)) return sendJson(res, 401, { ok: false, error: 'مفتاح الدعم خطأ' });
+    const tickets = lamha.supportTickets.slice().sort((a, b) => b.at - a.at)
+      .slice(0, 200).map(t => lamhaPublicTicket(t, true));
+    return sendJson(res, 200, { ok: true, tickets });
+  }
+  const mSupportAdmin = pathname.match(/^\/api\/lamha\/support\/admin\/([\w-]+)$/);
+  if (mSupportAdmin && req.method === 'POST') {
+    if (!lamhaSupportAdminConfigured())
+      return sendJson(res, 503, { ok: false, code: 'SUPPORT_ADMIN_NOT_CONFIGURED',
+        error: 'مفتاح الدعم لسا ما انحط في إعدادات الخادم' });
+    if (!lamhaSupportAdmin(req)) return sendJson(res, 401, { ok: false, error: 'مفتاح الدعم خطأ' });
+    const ticket = lamha.supportTickets.find(t => t.id === mSupportAdmin[1]);
+    if (!ticket) return sendJson(res, 404, { ok: false, error: 'البلاغ مو موجود' });
+    let body; try { body = await readJsonBody(req, 8192); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
+    if (body.status !== undefined) {
+      if (!LAMHA_SUPPORT_STATUSES.includes(body.status))
+        return sendJson(res, 400, { ok: false, error: 'حالة بلاغ غير صحيحة' });
+      ticket.status = body.status;
+    }
+    if (body.reply !== undefined) ticket.reply = cleanText(body.reply || '', 1200);
+    ticket.updatedAt = Date.now();
+    saveLamha();
+    return sendJson(res, 200, { ok: true, ticket: lamhaPublicTicket(ticket, true) });
+  }
   if (pathname === '/api/lamha/search' && req.method === 'GET') {
     const norm = v => String(v || '').toLowerCase().replace(/^[@#]+/, '')
       .replace(/[\u064b-\u0652\u0640]/g, '').replace(/[إأآ]/g, 'ا')
@@ -1021,18 +1134,21 @@ async function handleLamha(req, res, pathname) {
     let hk = usernameKey(handle);
     if (pathname === '/api/lamha/register') {
       if (!validUsername(handle)) return sendJson(res, 400, { ok: false, error: 'اسم المستخدم من 3 إلى 24 حرفًا أو رقمًا' });
-      if (email && !validEmail(email)) return sendJson(res, 400, { ok: false, error: 'اكتب بريدًا إلكترونيًا صحيحًا' });
-      if (lamha.users[hk]) return sendJson(res, 409, { ok: false, error: 'اسم المستخدم موجود، سجّل دخول أو اختر اسمًا ثانيًا' });
-      if (email && Object.values(lamha.users).some(u => usernameKey(u.email || '') === email))
-        return sendJson(res, 409, { ok: false, error: 'هذا البريد مسجل أصلًا، سجّل دخول به' });
-      lamha.users[hk] = { handle, name, email, authProvider: 'password', passwordSet: true, password: await makePasswordRecord(password),
+      if (!validEmail(email)) return sendJson(res, 400, { ok: false, code: 'EMAIL_REQUIRED', error: 'اكتب بريدًا إلكترونيًا صحيحًا؛ كل بريد لحساب واحد فقط' });
+      /* Hash first, then check + insert with no await between them, so
+         two simultaneous requests with the same email cannot both pass. */
+      const passwordRecord = await makePasswordRecord(password);
+      if (lamha.users[hk]) return sendJson(res, 409, { ok: false, code: 'HANDLE_TAKEN', error: 'اسم المستخدم موجود، سجّل دخول أو اختر اسمًا ثانيًا' });
+      if (lamhaEmailOwner(email))
+        return sendJson(res, 409, { ok: false, code: 'EMAIL_TAKEN', error: 'هذا البريد مستخدم لحساب واحد فقط، ما يقدر أي شخص ينشئ حسابًا ثانيًا به. سجّل دخول بحسابك أو استخدم بريدًا ثانيًا' });
+      lamha.users[hk] = { handle, name, email, authProvider: 'password', passwordSet: true, password: passwordRecord,
         country: lamhaCleanCountry(body.country) || 'YE', language: lamhaCleanLanguage(body.language) || 'ar',
         following: [], bio: '', avatar: '', cover: '', pinned: [],
         createdAt: new Date().toISOString() };
       saveLamha();
     } else {
       let u = lamha.users[hk];
-      if (!u && email) u = Object.values(lamha.users).find(x => usernameKey(x.email || '') === email) || null;
+      if (!u && email) u = lamhaEmailOwner(email);
       if (!u || !(await verifyPassword(password, u.password)))
         return sendJson(res, 401, { ok: false, error: 'اسم المستخدم أو البريد أو كلمة المرور خطأ' });
       handle = u.handle; hk = usernameKey(handle);
@@ -1117,6 +1233,7 @@ async function handleLamha(req, res, pathname) {
     for (const p of lamha.posts.filter(p => p.handle === me.handle && p.mediaFile))
       try { fs.unlinkSync(path.join(LAMHA_MEDIA_DIR, path.basename(p.mediaFile))); } catch (e) {}
     lamha.posts = lamha.posts.filter(p => p.handle !== me.handle);
+    lamha.supportTickets = lamha.supportTickets.filter(t => t.handle !== me.handle);
     Object.values(lamha.users).forEach(u => { u.following = (u.following || []).filter(h => h !== me.handle); });
     delete lamha.users[usernameKey(me.handle)];
     for (const [k, hk] of lamhaSessions) if (hk === usernameKey(me.handle)) lamhaSessions.delete(k);
@@ -1362,7 +1479,7 @@ const server = http.createServer(async (req, res) => {
     });
   } else if (pathname === '/health') {
     sendJson(res, 200, { ok: true, version: 'online-3', players: players.size,
-      accounts: Object.keys(accounts).length, lamhaUsers: Object.keys(lamha.users).length, lamhaPosts: lamha.posts.length, lamhaLives: lamhaLiveList().length, lamhaMessages: true, lamhaGlobal: true, lamhaReposts: true, lamhaAccountSwitchLimit: 3, lamhaGoogle: true, lamhaGoogleConfigured: lamhaGoogleConfigured(), lamhaVideoMaxBytes: LAMHA_VIDEO_MAX_BYTES, lamhaMediaBudgetBytes: LAMHA_MEDIA_BUDGET_BYTES, factionLeaders: factionLeaders(),
+      accounts: Object.keys(accounts).length, lamhaUsers: Object.keys(lamha.users).length, lamhaPosts: lamha.posts.length, lamhaLives: lamhaLiveList().length, lamhaMessages: true, lamhaGlobal: true, lamhaReposts: true, lamhaAccountSwitchLimit: 3, lamhaUniqueEmail: true, lamhaPostGridCover: true, lamhaFeedDisplayName: true, lamhaProfileNoCountryLanguage: true, lamhaSupport: true, lamhaSupportAdminConfigured: lamhaSupportAdminConfigured(), lamhaSupportTickets: lamha.supportTickets.length, lamhaGoogle: true, lamhaGoogleConfigured: lamhaGoogleConfigured(), lamhaVideoMaxBytes: LAMHA_VIDEO_MAX_BYTES, lamhaMediaBudgetBytes: LAMHA_MEDIA_BUDGET_BYTES, factionLeaders: factionLeaders(),
       uptimeSec: Math.floor((Date.now() - SERVER_STARTED_AT) / 1000),
       memoryMB: Math.round(process.memoryUsage().rss / 1048576) });
   } else { res.writeHead(404); res.end('not found'); }

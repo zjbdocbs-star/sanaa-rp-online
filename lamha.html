@@ -30,7 +30,7 @@ button{border:0;background:none;cursor:pointer}
 .progress{position:absolute;bottom:0;right:0;height:3px;background:linear-gradient(90deg,var(--teal),var(--gold));width:0;z-index:6}.progressHit{position:absolute;bottom:0;right:0;left:0;height:22px;z-index:7;cursor:pointer}
 .meta{position:absolute;right:14px;left:80px;bottom:16px;z-index:5;text-shadow:0 2px 10px #000}
 .handle{font-weight:800;font-size:18px;display:flex;gap:8px;align-items:center}
-.globalBanner{background:linear-gradient(135deg,#07332e,#123a2a 55%,#3a2c07);border:1px solid #00c2a855;border-radius:16px;padding:12px 14px;margin:8px 0 2px;line-height:1.7}.globalBanner b{font-size:16px}.globalBanner small{display:block;color:#cfe0e8}.profileMeta{margin:4px 0 0;color:#ffd873;font-weight:800;font-size:13.5px}.countryChips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}.countryChips button{flex:0 0 auto;padding:8px 14px;border-radius:99px;background:#18222a;font-weight:800;color:#cfe0e8}.countryChips button.on{background:var(--gold);color:#2a1c00}select.field{appearance:none}
+.globalBanner{background:linear-gradient(135deg,#07332e,#123a2a 55%,#3a2c07);border:1px solid #00c2a855;border-radius:16px;padding:12px 14px;margin:8px 0 2px;line-height:1.7}.globalBanner b{font-size:16px}.globalBanner small{display:block;color:#cfe0e8}.countryChips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}.countryChips button{flex:0 0 auto;padding:8px 14px;border-radius:99px;background:#18222a;font-weight:800;color:#cfe0e8}.countryChips button.on{background:var(--gold);color:#2a1c00}select.field{appearance:none}
 .badge{background:var(--teal);color:#03211c;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:800}
 .caption{margin:7px 0 6px;font-size:16px;line-height:1.55}
 .tags{color:#bff5ec;font-size:14px}
@@ -86,11 +86,22 @@ button{border:0;background:none;cursor:pointer}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:13px 0;scrollbar-width:none}
 .chips button{flex:0 0 auto;padding:8px 15px;border-radius:99px;background:#18222a;font-weight:800;color:#cfe0e8}
 .chips button.on{background:var(--teal);color:#03211c}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
-.tile{position:relative;aspect-ratio:3/4;border-radius:6px;overflow:hidden;text-align:right;padding:0}
-.tile .bg{position:absolute;inset:0}
+/* Post grid like Mohammed's picture, Lamha identity: three edge-to-edge
+   columns of tall real covers, pinned badge, title and real views.
+   No copied assets or numbers. */
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+.tile{position:relative;aspect-ratio:3/4.05;border-radius:0;overflow:hidden;text-align:right;padding:0;background:linear-gradient(160deg,#063f38,#0a2436 58%,#3a2c07);isolation:isolate}
+.tile .bg{position:absolute;inset:0;background:radial-gradient(circle at 78% 12%,#ffb52e55,transparent 34%),linear-gradient(160deg,#063f38,#0a2436 58%,#3a2c07)}
 .tile .em{position:absolute;inset:0;display:grid;place-items:center;font-size:52px}
-.tile video,.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tile video,.tile img.tileCover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block;background:#10181f}
+.tile video.tileVideo{opacity:0;transition:opacity .25s ease}
+.tile video.tileVideo.frameReady{opacity:1}
+.tile img.tileCover{z-index:1}
+.tile .tileShade{position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,#0005 0,transparent 30%,transparent 58%,#000d 100%);pointer-events:none}
+.tile .tileTitle{position:absolute;z-index:3;right:7px;left:7px;bottom:27px;color:#fff;font-weight:1000;font-size:12.5px;line-height:1.45;text-shadow:0 2px 8px #000;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;pointer-events:none}
+.tile .tileViews{position:absolute;z-index:3;left:7px;bottom:6px;color:#fff;font-weight:1000;font-size:12.5px;text-shadow:0 1px 7px #000;direction:ltr;pointer-events:none}
+.tile .tileViews i{font-style:normal;font-size:11px;margin-inline-start:2px}
+.tile .tileLikes{position:absolute;z-index:3;right:7px;bottom:6px;color:#fff;font-weight:900;font-size:11.5px;text-shadow:0 1px 7px #000;pointer-events:none}
 .tile small{position:absolute;right:6px;left:6px;bottom:6px;font-weight:800;font-size:11px;text-shadow:0 2px 7px #000;line-height:1.35}
 .empty{text-align:center;color:var(--mut);padding:56px 22px;line-height:1.9}
 .empty .big{font-size:58px}
@@ -133,11 +144,12 @@ button{border:0;background:none;cursor:pointer}
 .ptabs button small{font-size:10px;font-weight:800;line-height:1}
 .ptabs button.on{color:#fff}
 .ptabs button.on::after{content:"";position:absolute;right:16%;left:16%;bottom:-1px;height:3px;background:linear-gradient(90deg,#00c2a8,#ffb52e);border-radius:9px}
-.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin-top:2px}
-.pgrid .tile{border-radius:0;aspect-ratio:3/4.1;background:#dfe6ea}
-.pgrid .tile .pinTag{position:absolute;top:6px;right:6px;z-index:2;background:#e8324a;color:#fff;font-size:11px;font-weight:1000;padding:2px 8px;border-radius:5px}
-.pgrid .tile .views{position:absolute;bottom:6px;right:7px;z-index:2;color:#fff;font-weight:900;font-size:12.5px;text-shadow:0 1px 6px #000}
-.pgrid .tile .pinBtn{position:absolute;top:4px;left:4px;z-index:3;width:30px;height:30px;border-radius:50%;background:#0008;color:#fff;font-size:14px;display:grid;place-items:center}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;margin-top:2px}
+#profileGrid{margin-inline:-14px;width:calc(100% + 28px)}
+.pgrid .tile{border-radius:0;aspect-ratio:3/4.05;background:linear-gradient(160deg,#063f38,#0a2436 58%,#3a2c07)}
+.pgrid .tile .pinTag{position:absolute;top:0;right:0;z-index:4;background:#e8324a;color:#fff;font-size:11px;font-weight:1000;padding:3px 9px;border-radius:0 0 0 7px;box-shadow:0 2px 8px #0008}
+.pgrid .tile .views{position:absolute;bottom:6px;left:7px;z-index:3;color:#fff;font-weight:1000;font-size:12.5px;text-shadow:0 1px 7px #000;direction:ltr}
+.pgrid .tile .pinBtn{position:absolute;top:5px;left:5px;z-index:5;width:27px;height:27px;border-radius:50%;background:#0009;color:#fff;font-size:13px;display:grid;place-items:center;box-shadow:0 2px 8px #0008}
 .pempty{text-align:center;color:#8a959d;padding:44px 20px;line-height:1.9}
 #profilePage .note{margin:16px}
 #profilePage .ghost{background:#e9edef;color:#14181b}
@@ -452,7 +464,7 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
     <div class="profileBody">
       <div class="profileTop">
         <div class="avatarWrap mine" id="avatarWrap" role="button" aria-label="غيّر صورة حسابك"><div class="avatar" id="myAvatar" style="background:linear-gradient(135deg,#00c2a8,#ffb52e)">ز</div><span id="avatarCam">📷</span><span id="avatarHint">غيّر صورتك</span></div>
-        <div class="who"><h2 id="myName">زائر</h2><p id="myHandle">لم تسجّل حسابًا حقيقيًا بعد</p><p class="profileMeta" id="profileMeta"></p></div>
+        <div class="who"><h2 id="myName">زائر</h2><p id="myHandle">لم تسجّل حسابًا حقيقيًا بعد</p></div>
       </div>
       <div class="stats">
         <div><b id="stFollowing">0</b><span>أتابع</span></div>
@@ -540,7 +552,7 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
     </div>
     <div class="setGroup">الدعم وحول التطبيق</div>
     <div class="setList">
-      <button class="setRow" data-set="help"><span>🛟 مركز المساعدة</span><span>‹</span></button>
+      <button class="setRow" data-set="help"><span>🛟 الدعم والمساعدة<small>اكتب أي مشكلة، تصل لمساعد محمد ويرد عليك ويحسّنها</small></span><span>‹</span></button>
       <button class="setRow" data-set="privacyCenter"><span>🔐 مركز الخصوصية</span><span>‹</span></button>
       <button class="setRow" data-set="terms"><span>📄 الشروط والسياسات</span><span>‹</span></button>
     </div>
@@ -556,7 +568,7 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
       <li>الخادم مجاني: ينام بعد نحو 15 دقيقة خمول وأول فتح ينتظر نحو دقيقة، وقرصه مؤقت فقد تُصفَّر الحسابات والمنشورات والبثوث عند إعادة تشغيله أو نشره. حد الفيديو في الخادم المحدّث 100 ميجا، والحي الآن قد يكون لسا 8 ميجا حتى يُرفع التحديث.</li>
       <li>البث المباشر صوت وصورة مباشرة بين الجوالات؛ الخادم المجاني يوصل التعريف فقط ولا يسجّل البث. قد ما يتصل في بعض الشبكات لأن خادم الترحيل بفلوس.</li>
     </ul></div>
-    <p style="color:var(--mut);text-align:center">لمحة 2.42.0 — لا حسابات وهمية ولا فيديوهات وهمية</p>
+    <p style="color:var(--mut);text-align:center">لمحة 2.49.0 — لا حسابات وهمية ولا فيديوهات وهمية</p>
   </section>
 
   <section id="chatWrap" aria-label="محادثة خاصة">
@@ -673,11 +685,10 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
       <p class="authSub">منصة عالمية 🌍 انضم من دولتك وشارك لحظاتك مع كل العالم في لمحة بصر ✨</p>
       <button id="googleBtn" type="button"><span>افتح حسابك أو ادخل بجوجل</span><span class="g">G</span></button>
       <div class="authOr">أو</div>
-      <label for="authName">الاسم الكامل</label>
-      <div class="authField"><span class="fic">👤</span><input class="field" id="authName" maxlength="30" autocomplete="name" placeholder="مثال: محمد ناصر"></div>
+      <p class="authNote" style="margin:2px 0 10px">👤 اسمك يضيفه التطبيق تلقائيًا، ما تحتاج تكتبه هنا. لو تبغى تعدّله بنفسك، عدّله من إعدادات الشخصية بس.</p>
       <label for="authHandle">اسم المستخدم</label>
       <div class="authField ltr"><span class="at">@</span><input class="field" id="authHandle" maxlength="24" autocomplete="username" placeholder="mohammed_lamha"></div>
-      <label for="authEmail">البريد الإلكتروني</label>
+      <label for="authEmail">البريد الإلكتروني — لحساب واحد فقط، بلا تكرار</label>
       <div class="authField ltr"><span class="fic" style="right:18px;left:auto">✉️</span><input class="field" id="authEmail" type="email" maxlength="120" autocomplete="email" placeholder="name@example.com" style="padding-right:52px;padding-left:18px"></div>
       <label for="authCountry">🌍 دولتك اللي أنت فيها</label>
       <div class="authField"><span class="fic">🌍</span><select class="field" id="authCountry" aria-label="اختر دولتك"></select></div>
@@ -714,7 +725,7 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
       <div style="height:8px"></div>
       <button class="ghost" id="pickCover">🖼 غيّر صورة الغلاف</button>
       <p id="editPicked" style="color:var(--mut);text-align:center;min-height:20px;font-size:13px"></p>
-      <label>اسمك الظاهر</label>
+      <label>👤 اسمك الظاهر — يظهر ويتعدّل من إعدادات الشخصية بس</label>
       <input class="field" id="nameField" maxlength="30">
       <label>🌍 دولتك اللي أنت فيها</label>
       <select class="field" id="countryField" aria-label="اختر دولتك"></select>
@@ -948,6 +959,7 @@ function applyAuthData(d,password,country,language){
   token=d.token;serverMe=d.me;
   store.set("token",token);store.set("serverMe",serverMe);
   profile={name:d.me.name,handle:d.me.handle};store.set("profile",profile);
+  if(d.me.name)store.set("autoName",String(d.me.name).slice(0,30));
   if(d.me.email)store.set("authEmail",d.me.email);
   if(country||language)store.set("globalChoice",
     {country:country||d.me.country||"YE",language:language||d.me.language||"ar"});
@@ -1037,7 +1049,7 @@ async function api(path,opts){
       if(token)expireSession(sentToken);
       const e=new Error(SESSION_DEAD_MSG);e.status=401;e.sessionExpired=true;throw e;
     }
-    const e=new Error(data.error||"صار خطأ، جرّب مرة ثانية");e.status=r.status;throw e}
+    const e=new Error(data.error||"صار خطأ، جرّب مرة ثانية");e.status=r.status;e.code=data.code||"";throw e}
   return data;
 }
 function serverPost(p){return{id:p.id,handle:p.handle,name:p.name,cat:"حقيقي",real:true,mine:p.mine,
@@ -1329,6 +1341,7 @@ async function loadFeed(silent){
     updateAuthUI();
     syncPendingProfile(true);
     vaultSync(real);
+    flushSupportPending();
     if(!silent)toast(real.length?("وصلت منشورات الناس الحقيقية: "+real.length):"الخادم شغال، ولسا ما في منشورات حقيقية");
     return true;
   }catch(e){
@@ -1344,13 +1357,38 @@ function updateAuthUI(){
   $("#accountNote").style.display=on?"none":"";
   $("#accountNote").textContent="سجّل دخولك بحساب لمحة الحقيقي عشان منشوراتك تظهر للناس.";
 }
+/* Mohammed: "يضيفه تطبيق تلاقي" + "فقط يضهر من اعدادات الشخصية" +
+   "لو بيغ يعدله هوا". The full name is no longer typed at account
+   creation: the app adds it automatically (remembered name from profile
+   settings / current or saved account / last account; for a brand-new
+   person it derives one from the email or handle, since the app cannot
+   know a real name it was never given), and the name is shown for
+   editing only in profile settings, where he can change it himself.
+   Changing it there updates the remembered auto name. */
+function rememberedAutoName(){
+  const cands=[store.get("autoName",""),
+    (serverMe&&serverMe.name)||"",
+    (profile.name&&profile.name!=="زائر")?profile.name:"",
+    ...savedAccounts().map(a=>a.name||""),
+    (store.get("lastAccount",{})||{}).name||""];
+  for(const c of cands){const v=String(c||"").trim();
+    if(v&&v!=="زائر")return v.slice(0,30)}
+  return "";
+}
+function autoNameFor(handle,email){
+  const remembered=rememberedAutoName();
+  if(remembered)return remembered;
+  const fromEmail=String(email||"").split("@")[0]
+    .replace(/[._-]+/g," ").replace(/\d+/g," ").trim();
+  const derived=(fromEmail||String(handle||"").replace(/[_-]+/g," ")).trim();
+  return (derived||handle||"مستخدم لمحة").slice(0,30);
+}
 async function doAuth(register){
   const country=($("#authCountry")||{}).value||"YE", language=($("#authLang")||{}).value||"ar";
-  const name=$("#authName").value.trim(),
-        email=$("#authEmail").value.trim().toLowerCase(),
+  const email=$("#authEmail").value.trim().toLowerCase(),
         handle=$("#authHandle").value.trim().replace(/^@/,"").replace(/\s+/g,"_"),
+        name=autoNameFor(handle,email),
         password=$("#authPass").value;
-  if(register&&!name)return toast("اكتب اسمك الكامل");
   if(register&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))return toast("اكتب بريدًا إلكترونيًا صحيحًا");
   if(register&&!/^[\p{L}\p{N}_-]{3,24}$/u.test(handle))
     return toast("اسم المستخدم من 3 إلى 24 حرفًا أو رقمًا، بلا مسافات أو رموز");
@@ -1367,7 +1405,11 @@ async function doAuth(register){
       try{d=await api(register?"/api/lamha/register":"/api/lamha/login",
         {method:"POST",body:JSON.stringify(body)})}
       catch(e){lastErr=e;
-        if(register&&e.status===409){
+        if(register&&e.status===409&&e.code==="EMAIL_TAKEN"){
+          /* One email = one account only: never create a second account
+             and never silently log into somebody else's account. */
+          lastErr=e;break;
+        }else if(register&&e.status===409){
           /* account already saved on the server: just log in with it */
           try{d=await api("/api/lamha/login",{method:"POST",body:JSON.stringify(body)});register=false}
           catch(e2){lastErr=e2;break}
@@ -1405,7 +1447,8 @@ store.set("following",[...following]);store.set("comments",myComments);
 /* ===== Lamha global (Mohammed: "ابغ المنصة تكون علمية" + "عند تسجيل
    انشاء الحساب يختار ادوله الي هوا فيه"): at account creation he picks
    the country he is in (and his language); flag+country show on his
-   profile, his posts and discover, and discover can filter by country
+   posts and discover (not on his profile: Mohammed asked to remove
+   the country/language line there on 2026-12-29), and discover can filter by country
    or show the whole world. Real accounts only, no fake countries. */
 const COUNTRIES=[["YE","اليمن"],["SA","السعودية"],["AE","الإمارات"],["QA","قطر"],["KW","الكويت"],["OM","عُمان"],["BH","البحرين"],["EG","مصر"],["JO","الأردن"],["LB","لبنان"],["SY","سوريا"],["IQ","العراق"],["PS","فلسطين"],["MA","المغرب"],["DZ","الجزائر"],["TN","تونس"],["LY","ليبيا"],["SD","السودان"],["MR","موريتانيا"],["SO","الصومال"],["DJ","جيبوتي"],["KM","جزر القمر"],["TR","تركيا"],["IR","إيران"],["PK","باكستان"],["IN","الهند"],["BD","بنغلاديش"],["ID","إندونيسيا"],["MY","ماليزيا"],["PH","الفلبين"],["CN","الصين"],["JP","اليابان"],["KR","كوريا الجنوبية"],["TH","تايلاند"],["VN","فيتنام"],["US","أمريكا"],["CA","كندا"],["MX","المكسيك"],["BR","البرازيل"],["AR","الأرجنتين"],["GB","بريطانيا"],["FR","فرنسا"],["DE","ألمانيا"],["ES","إسبانيا"],["IT","إيطاليا"],["NL","هولندا"],["SE","السويد"],["NO","النرويج"],["RU","روسيا"],["UA","أوكرانيا"],["AU","أستراليا"],["NZ","نيوزيلندا"],["ZA","جنوب أفريقيا"],["NG","نيجيريا"],["KE","كينيا"],["ET","إثيوبيا"],["OTHER","دولة أخرى"]];
 const LANGS=[["ar","العربية"],["en","English"],["fr","Français"],["es","Español"],["tr","Türkçe"],["ur","اردو"],["hi","हिन्दी"],["id","Bahasa Indonesia"],["pt","Português"],["de","Deutsch"],["ru","Русский"],["zh","中文"],["ja","日本語"],["ko","한국어"],["fa","فارسی"],["ps","پښتو"],["am","አማርኛ"],["sw","Kiswahili"]];
@@ -1562,6 +1605,84 @@ function mediaSrc(p){
     blobCache.set(p.id,url);return url;
   }catch(e){return u}
 }
+/* Video covers like Mohammed's picture (Mohammed: "أريد شبكة المنشورات
+   مثل الصورة" / "اسم الفيديو يكون نفس الي ماشر عليه مو يطلع ساده" /
+   "اريد غلاف الفيديو يظهر مثل الصورة"). Cause of the plain grey tile:
+   the grid handed the <video> preload="metadata" and no poster, so
+   Android WebView showed its grey placeholder with a giant play mark
+   instead of a frame. Now each video tile seeks into the real video,
+   captures that frame as the cover image (cached on the phone), and
+   shows the post's own title over it. No copied cover, title or count:
+   the frame, caption and views are the post's real ones. */
+const tileCoverCache=new Map();
+try{const savedCovers=JSON.parse(localStorage.getItem("lamhaTileCovers")||"{}");
+  Object.entries(savedCovers).forEach(([k,v])=>{if(typeof v==="string"&&v.startsWith("data:image/"))tileCoverCache.set(k,v)})}catch(e){}
+function tileCoverKey(p){return [p.id,p.mediaBytes||0,p.at||0].join("|")}
+function tileTitle(p){return String(p.cap||p.tags||"منشور على لمحة").trim()||"منشور على لمحة"}
+function saveTileCover(key,data){
+  tileCoverCache.set(key,data);
+  while(tileCoverCache.size>36)tileCoverCache.delete(tileCoverCache.keys().next().value);
+  try{localStorage.setItem("lamhaTileCovers",JSON.stringify(Object.fromEntries(tileCoverCache)))}catch(e){}
+}
+function tileMediaHTML(p){
+  const title=esc(tileTitle(p)),filter=filterCss((p.edit||{}).filter);
+  if(!p.url)return `<span class="bg"></span><span class="em">${esc(p.emoji||"▶")}</span>`;
+  if(p.kind!=="video")return `<img class="tileCover" src="${esc(p.url)}" alt="${title}" loading="lazy" style="filter:${filter}">`;
+  const cached=tileCoverCache.get(tileCoverKey(p));
+  if(cached)return `<img class="tileCover" src="${cached}" alt="${title}" style="filter:${filter}">`;
+  const src=mediaSrc(p),cors=/^https?:\/\//.test(src)?' crossorigin="anonymous"':"";
+  return `<span class="bg"></span><video class="tileVideo" data-tile-cover="${esc(tileCoverKey(p))}" src="${esc(src)}"${cors} muted playsinline preload="auto" disablepictureinpicture style="filter:${filter}"></video><img class="tileCover" alt="${title}" hidden style="filter:${filter}">`;
+}
+function tileOverlayHTML(p,likes){
+  return `<span class="tileShade"></span><span class="tileTitle">${esc(tileTitle(p))}</span>`+
+    `<span class="tileViews">${fmt(p.views||0)}<i>▶</i></span>`+
+    (likes?`<span class="tileLikes">♥ ${fmt(p.likes||0)}</span>`:"");
+}
+function captureTileCover(video){
+  const tile=video.closest(".tile");if(!tile||video.dataset.coverDone)return;
+  video.dataset.coverDone="1";
+  const finish=()=>{
+    try{
+      const vw=video.videoWidth,vh=video.videoHeight;
+      if(!vw||!vh)throw new Error("no frame");
+      const canvas=document.createElement("canvas");canvas.width=360;canvas.height=486;
+      const ctx=canvas.getContext("2d"),target=360/486,src=vw/vh;
+      let sw=vw,sh=vh,sx=0,sy=0;
+      if(src>target){sw=vh*target;sx=(vw-sw)/2}else{sh=vw/target;sy=Math.max(0,(vh-sh)*0.28)}
+      ctx.drawImage(video,sx,sy,sw,sh,0,0,360,486);
+      const data=canvas.toDataURL("image/jpeg",0.74);
+      const img=tile.querySelector("img.tileCover");
+      if(img){img.src=data;img.hidden=false}
+      saveTileCover(video.dataset.tileCover,data);
+      video.pause();video.removeAttribute("src");video.load();video.remove();
+    }catch(e){
+      /* Cross-origin/tainted or undecodable frame: keep the seeked real
+         frame itself visible instead of the grey placeholder. */
+      video.classList.add("frameReady");video.pause();
+    }
+  };
+  const seek=()=>{
+    const d=video.duration;
+    if(!Number.isFinite(d)||d<=0){finish();return}
+    const target=d<0.7?d/2:Math.min(d-0.05,Math.max(0.45,d*0.15));
+    if(Math.abs(video.currentTime-target)<0.03){finish();return}
+    let done=false;
+    const onSeeked=()=>{if(done)return;done=true;finish()};
+    video.addEventListener("seeked",onSeeked,{once:true});
+    setTimeout(()=>{if(!done){done=true;finish()}},1800);
+    try{video.currentTime=target}catch(e){finish()}
+  };
+  if(video.readyState>=1)seek();
+  else{
+    video.addEventListener("loadedmetadata",seek,{once:true});
+    video.addEventListener("error",()=>{video.classList.add("frameReady")},{once:true});
+    setTimeout(()=>{if(!video.dataset.coverDone)seek()},3500);
+  }
+}
+function hydrateTileCovers(root){
+  if(!root)return;
+  root.querySelectorAll("video.tileVideo").forEach(captureTileCover);
+}
 /* Original Lamha rail icons (Mohammed: "وضيف هدي" with a side-rail
    picture) — heart, comment bubble, save tag, share arrow, megaphone,
    drawn here, no copied assets and no copied counts. */
@@ -1572,6 +1693,10 @@ const RAIL_ICONS={
   share:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5"/><path d="M9.5 5H19v9.5"/></svg>',
   sound:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#7fb6c9" d="M3 10v4h3l7 5V5L6 10H3Z"/><path fill="#4d7f95" d="M6 14v4.5a2 2 0 0 0 4 0V15l-4-1Z"/><path fill="none" stroke="#d7eef5" stroke-width="2" stroke-linecap="round" d="M16 9.5a4 4 0 0 1 0 5M18.6 7a7.5 7.5 0 0 1 0 10"/></svg>'
 };
+/* Mohammed: the blue-circled display name (e.g. محمد) goes where the
+   red-circled @handle was, bottom of the video. Display name only there;
+   the @handle stays in the profile/search. Own posts use the current
+   profile name so editing it in personal settings updates the video. */
 function postHTML(p){
   const isLiked=p.real?!!p.likedByMe:liked.has(p.id),isSaved=saved.has(p.id),isFol=p.real?!!p.followingAuthor:following.has(p.handle);
   const ed=p.edit||{};
@@ -1582,7 +1707,7 @@ function postHTML(p){
   return `<article class="post" data-id="${p.id}">
     ${media}<div class="buffering"><i></i>جارٍ التحميل…</div><div class="progress"></div><div class="progressHit" data-act="seek" aria-label="تقديم الفيديو"></div><div class="pausedMark">▶</div><div class="heartBurst">♥</div>
     <div class="meta">
-      <div class="handle">@${esc(p.handle)}${p.authorCountry?` <span class="badge">${flagOf(p.authorCountry)} ${esc(countryName(p.authorCountry))}</span>`:""} ${p.localOnly?'<span class="badge">منشورك · محفوظ على جوالك</span>':p.mine?'<span class="badge">منشورك</span>':'<span class="badge">حقيقي</span>'}</div>
+      <div class="handle"><span data-act="profile" role="button" aria-label="حساب ${esc((p.mine&&serverMe&&serverMe.name)||p.name||p.handle)}">${esc((p.mine&&serverMe&&serverMe.name)||p.name||p.handle)}</span>${p.authorCountry?` <span class="badge">${flagOf(p.authorCountry)} ${esc(countryName(p.authorCountry))}</span>`:""} ${p.localOnly?'<span class="badge">منشورك · محفوظ على جوالك</span>':p.mine?'<span class="badge">منشورك</span>':'<span class="badge">حقيقي</span>'}</div>
       <p class="caption">${esc(p.cap)}</p><div class="tags">${esc(p.tags||"")}</div>
       <div class="song"><i>♪</i><span>${esc(p.song||"صوت أصلي")}</span></div>
     </div>
@@ -1779,10 +1904,9 @@ function renderGrid(){
       ${a.mine?"":`<button class="followMini ${following.has(a.handle)?"on":""}" data-follow="${esc(a.handle)}">${following.has(a.handle)?"تتابعه ✓":"متابعة"}</button>`}
     </div>`).join("")
     :`<div class="empty" style="padding:26px 16px">ما لقينا شخصًا بهذا الاسم.<br>تأكد من الاسم أو @اسم_المستخدم، ولازم يكون سجّل حسابًا حقيقيًا في لمحة أولًا — ما في حسابات وهمية هنا.</div>`;
-  $("#grid").innerHTML=list.map(p=>`<button class="tile" data-go="${p.id}">
-    ${p.url?(p.kind==="video"?`<video src="${p.url}" muted preload="metadata"></video>`:`<img src="${p.url}" alt="">`)
-      :`<span class="bg" style="background:${p.bg}"></span><span class="em">${p.emoji}</span>`}
-    <small>♥ ${fmt(p.likes)} · ${esc(p.cap.slice(0,34))}…</small></button>`).join("");
+  $("#grid").innerHTML=list.map(p=>`<button class="tile" data-go="${p.id}" aria-label="${esc(tileTitle(p))}">
+    ${tileMediaHTML(p)}${tileOverlayHTML(p,true)}</button>`).join("");
+  hydrateTileCovers($("#grid"));
   $("#gridEmpty").hidden=accts.length>0||list.length>0;
 }
 $("#accountsList").onclick=async e=>{
@@ -1839,7 +1963,6 @@ function renderProfile(){
       $("#myCover").style.backgroundImage=`url("${out}")`;});
   $("#myName").textContent=u?u.name:"زائر";
   $("#myHandle").textContent=u?"@"+u.handle:"لم تسجّل حسابًا حقيقيًا بعد";
-  const pm=$("#profileMeta");if(pm)pm.textContent=u?globalLabel(u):"";
   $("#myAvatar").innerHTML=(u&&u.avatar)||(isMine&&myAvatarSrc())?`<img src="${(u&&u.avatar)||myAvatarSrc()}" alt="">`:esc(((u&&u.name)||"ز")[0]);
   $("#stFollowing").textContent=fmt(u?(u.following||0):0);
   $("#stFollowers").textContent=fmt(u?(u.followers||0):0);
@@ -1885,11 +2008,12 @@ function renderProfile(){
   if(isMine&&ptab==="liked")list=posts.filter(p=>p.likedByMe);
   if(isMine&&ptab==="saved")list=posts.filter(p=>saved.has(p.id));
   if(isMine&&ptab==="private")list=profilePosts.filter(p=>p.visibility==="private");
-  $("#profileGrid").innerHTML=list.map(p=>`<div class="tile" data-go="${p.id}" role="button">
-    ${p.kind==="video"?`<video src="${p.url}" muted preload="metadata"></video>`:`<img src="${p.url}" alt="">`}
+  $("#profileGrid").innerHTML=list.map(p=>`<div class="tile" data-go="${p.id}" role="button" aria-label="${esc(tileTitle(p))}">
+    ${tileMediaHTML(p)}${tileOverlayHTML(p,false)}
     ${p.pinned?'<span class="pinTag">مثبت</span>':""}
     ${isMine&&ptab==="posts"?`<button class="pinBtn" data-pin="${p.id}" aria-label="تثبيت">📌</button>`:""}
-    <span class="views">▶ ${fmt(p.views||0)}</span></div>`).join("");
+    </div>`).join("");
+  hydrateTileCovers($("#profileGrid"));
   const em=$("#profileEmpty");
   if(ptab==="shop"&&links.length){
     $("#profileGrid").innerHTML='<div id="shopLinks">'+links.map((l,i)=>`<div class="linkRow"><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer"><span>🔗 ${esc(l.title)}</span><span>‹</span></a><button class="copyLink" data-copy-link="${i}">نسخ</button></div>`).join("")+'</div>';
@@ -2104,6 +2228,7 @@ $("#saveProfile").onclick=async()=>{
     whatsapp:(serverMe&&serverMe.whatsapp)||"",
     country:($("#countryField")||{}).value||"YE",language:($("#langField")||{}).value||"ar"};
   store.set("globalChoice",{country:body.country,language:body.language});
+  if(body.name)store.set("autoName",body.name.slice(0,30));
   if(editAvatar){body.avatar=editAvatar;store.set("myAvatar",{handle:serverMe?serverMe.handle:"",avatar:editAvatar})}
   if(editCover)body.cover=editCover;
   const btn=$("#saveProfile"),top=$("#saveProfileTop");btn.disabled=true;top.disabled=true;btn.textContent="جارٍ الحفظ…";top.textContent="جارٍ…";
@@ -2484,7 +2609,8 @@ $("#publishBtn").onclick=async()=>{
   btn.disabled=false;btn.textContent="نشر";btn.style.opacity=pickedFile?1:.45;
 };
 function openAuth(blank){const last=blank?{}:(store.get("lastAccount",{})||{});
-  $("#authName").value=blank?"":((profile.name&&profile.name!=="زائر")?profile.name:(last.name||""));
+  /* no name field here: the app adds the name automatically, and it is
+     edited only from profile settings */
   $("#authHandle").value=blank?"":(profile.handle||last.handle||"");
   $("#authEmail").value=blank?"":((serverMe&&serverMe.email)||store.get("authEmail","")||last.email||"");
   $("#authPass").value="";
@@ -2524,7 +2650,7 @@ async function startGoogleAuth(){
     const q=new URLSearchParams({return:window.LamhaNative&&LamhaNative.openExternal?"app":"web",
       country,language,
       handle:($("#authHandle").value||"").trim().replace(/^@/,""),
-      name:($("#authName").value||"").trim()});
+      name:autoNameFor(($("#authHandle").value||"").trim().replace(/^@/,""),"")});
     const url=(API||location.origin)+"/api/lamha/google/start?"+q.toString();
     toast("اختر حساب جوجل، وبيرجعك للمحة تلقائيًا");
     if(window.LamhaNative&&LamhaNative.openExternal)LamhaNative.openExternal(url);
@@ -2715,12 +2841,123 @@ function bindSub(){
     const k=b.dataset.who,order=["all","following","off"];
     await saveSettings({[k]:order[(order.indexOf(mySettings[k]||"all")+1)%3]});openSetting(currentSetting);});
 }
+
+/* Mohammed: "شوف ادعم وا المساعده تربطه بك انت وا اي مشكله تقوم
+   با تحسينه" + "برسلك وانت ترد عليه وا تقوم با تحسينه". Support is
+   linked to Mohammed's assistant: a problem sent here becomes a real
+   ticket (id + status + the assistant's reply shown back here), and
+   one tap copies/shares the same report into his chat with Muse so
+   it reaches the assistant at once. Honest limit, said in the page:
+   the free server cannot wake Muse by itself, so a ticket alone waits
+   in the queue until Muse reads it; copying it into the chat is the
+   instant route. No AI was added back (Mohammed removed it) and no
+   fake auto-reply is shown. If the live server is still old/asleep,
+   the report is kept on the phone and re-sent automatically. */
+const LAMHA_APP_VERSION="2.49.0";
+const SUPPORT_CATEGORIES=["مشكلة في الحساب","مشكلة في النشر","مشكلة في الفيديو أو الصوت","مشكلة في البث","مشكلة في الرسائل","اقتراح تحسين","مشكلة ثانية"];
+function supportStatusLabel(st){
+  return {received:"📥 وصل البلاغ",reviewing:"🔎 المساعد يراجعه ويحسّنه",
+    needs_info:"❓ يحتاج معلومة منك",fixed:"✅ انحسّنت المشكلة",closed:"🔒 مقفل",
+    pending:"⏳ محفوظ على جوالك، بيُرسل أول ما يرد الخادم"}[st]||st||"";
+}
+function supportPending(){const v=store.get("supportPending",[]);return Array.isArray(v)?v:[]}
+function supportReportText(t){
+  return "بلاغ دعم لمحة "+(t.id||"")+"\nالنوع: "+t.category+"\nالمشكلة: "+t.message+
+    (t.steps?"\nوش صار بالضبط: "+t.steps:"")+
+    "\nالحساب: "+((serverMe&&("@"+serverMe.handle))||"زائر")+
+    "\nإصدار لمحة: "+LAMHA_APP_VERSION+
+    "\nرد عليّ هنا وقوم بتحسين المشكلة في لمحة.";
+}
+async function shareSupportReport(t){
+  const text=supportReportText(t);
+  if(navigator.share){try{await navigator.share({title:"بلاغ دعم لمحة",text});return}catch(e){}}
+  try{
+    if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(text);
+    else{const ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);
+      ta.select();document.execCommand("copy");ta.remove()}
+    toast("اننسخ البلاغ ✓ الصقه لي في المحادثة وأرد عليك وأحسّنه");
+  }catch(e){toast("انسخ البلاغ من هنا والصقه لي في المحادثة")}
+}
+async function flushSupportPending(){
+  const pending=supportPending();if(!pending.length)return 0;
+  const left=[];let sent=0;
+  for(const t of pending){
+    try{await api("/api/lamha/support",{keepAuth:true,method:"POST",
+      body:JSON.stringify({category:t.category,message:t.message,steps:t.steps,diagnostics:t.diagnostics})});sent++}
+    catch(e){left.push(t)}
+  }
+  store.set("supportPending",left);
+  if(sent)toast("وصل "+sent+" بلاغ دعم محفوظ لمساعد محمد ✓");
+  return sent;
+}
+async function openSupport(){
+  subOpen("🛟 الدعم والمساعدة","أجهّز بلاغاتك…");
+  await flushSupportPending();
+  let mine=[];
+  if(token){try{const d=await api("/api/lamha/support/mine",{keepAuth:true});mine=d.tickets||[];
+    store.set("supportMine",mine)}catch(e){mine=store.get("supportMine",[])||[]}}
+  else mine=store.get("supportMine",[])||[];
+  const pending=supportPending().map(t=>Object.assign({},t,{status:"pending"}));
+  const all=[...pending,...mine];
+  const ticketHTML=t=>`<div style="border:1px solid #ffffff22;border-radius:14px;padding:12px;margin:10px 0">
+    <b>${esc(t.id||"بلاغ محفوظ")}</b> · ${esc(t.category)}<br>
+    <span>${esc(t.message)}</span><br>
+    <small style="color:var(--mut)">${esc(supportStatusLabel(t.status))}</small>
+    ${t.reply?`<div style="background:#00c2a822;border-radius:10px;padding:10px;margin-top:8px"><b>رد مساعد محمد:</b><br>${esc(t.reply)}</div>`:""}
+    <div class="chipRow"><button data-support-share="${esc(t.id||"")}">📋 انسخ البلاغ لي في المحادثة</button></div></div>`;
+  subOpen("🛟 الدعم والمساعدة",`
+    <p style="line-height:1.9">هذا الدعم مربوط بمساعد محمد. اكتب أي مشكلة واضغط إرسال: يصير لها رقم بلاغ، وأرد عليك هنا وأقوم بتحسينها في لمحة.</p>
+    <p style="color:var(--mut);line-height:1.9">بصراحة: الخادم المجاني ما يقدر يناديني وحده لحظة الإرسال، فالبلاغ ينتظر في قائمة الدعم حتى أقرأه. تبغاه يوصلني الآن؟ بعد الإرسال اضغط «انسخ البلاغ لي في المحادثة» والصقه لي، وأرد عليك وأحسّنه.</p>
+    <label>نوع المشكلة</label>
+    <select class="field" id="supportCategory">${SUPPORT_CATEGORIES.map(c=>`<option>${c}</option>`).join("")}</select>
+    <label>وش المشكلة؟</label>
+    <textarea class="field" id="supportMessage" maxlength="1200" rows="4" placeholder="مثال: الفيديو يقطع لما أضغط إعجاب…"></textarea>
+    <label>وش صار بالضبط؟ (اختياري)</label>
+    <textarea class="field" id="supportSteps" maxlength="1200" rows="3" placeholder="وين كنت، وش ضغطت، ووش ظهر لك…"></textarea>
+    <button class="primary" id="supportSend">📩 أرسل المشكلة لمساعد محمد</button>
+    <div style="height:8px"></div>
+    <button class="ghost" id="supportRefresh">🔄 حدّث بلاغاتي وردود الدعم</button>
+    <h3 style="text-align:right">بلاغاتي وردود المساعد</h3>
+    ${all.length?all.map(ticketHTML).join(""):`<div class="empty">لسا ما أرسلت أي بلاغ. أي مشكلة تواجهك اكتبها فوق.</div>`}
+    <h3 style="text-align:right">مساعدة سريعة</h3>
+    <ul><li>النشر: اضغط + واختر فيديو، وعدّله ✂️، ثم انشر.</li>
+    <li>البث: 🔴 بث مباشر فوق، أو من الإعدادات LIVE.</li>
+    <li>الخادم نايم؟ انتظر نحو دقيقة وجرّب، هذا حد الخادم المجاني.</li>
+    <li>الفيديو كبير؟ حد الخادم المحدّث 100 ميجا.</li></ul>`);
+  const byId={};all.forEach(t=>byId[t.id||""]=t);
+  $$("#subBody [data-support-share]").forEach(b=>b.onclick=()=>shareSupportReport(byId[b.dataset.supportShare]||{}));
+  $("#supportRefresh").onclick=()=>openSupport();
+  $("#supportSend").onclick=async()=>{
+    const category=$("#supportCategory").value;
+    const message=$("#supportMessage").value.trim();
+    const steps=$("#supportSteps").value.trim();
+    if(message.length<5)return toast("اكتب المشكلة بكلمات واضحة عشان أقدر أحسّنها");
+    const payload={category,message,steps,diagnostics:{appVersion:LAMHA_APP_VERSION,page:"settings-help",
+      platform:(navigator.userAgent||"").slice(0,60),
+      country:(serverMe&&serverMe.country)||"",language:(serverMe&&serverMe.language)||""}};
+    const btn=$("#supportSend");btn.disabled=true;btn.textContent="جارٍ الإرسال…";
+    try{
+      const d=await api("/api/lamha/support",{keepAuth:true,method:"POST",body:JSON.stringify(payload)});
+      toast("وصل بلاغك لمساعد محمد ✓ رقمه "+d.ticket.id);
+      await openSupport();
+      shareSupportReport(d.ticket);
+    }catch(e){
+      const local=Object.assign({id:"محفوظ-"+Date.now().toString(36).toUpperCase(),at:Date.now()},payload);
+      store.set("supportPending",[local,...supportPending()].slice(0,20));
+      toast(e.status===404?"الخادم الحي لسا قديم: انحفظ بلاغك على جوالك وبيُرسل أول ما يتحدث. انسخه لي في المحادثة عشان يوصلني الآن"
+        :"ما رد الخادم: انحفظ بلاغك على جوالك وبيُرسل تلقائيًا. انسخه لي في المحادثة عشان يوصلني الآن");
+      await openSupport();
+    }
+  };
+}
+
 let currentSetting=null;
 const NOT_BUILT=t=>`<div class="empty"><div class="big">🛠</div><b style="color:#fff">${t}</b><br>لسا ما انبنت في لمحة، وما أرسم لك زرًا وهميًا يدّعي أنها تشتغل.<br>اللي يشتغل حقيقيًا موجود في باقي الإعدادات.</div>`;
 async function openSetting(name){
   currentSetting=name;
   const needAuth=()=>{if(token)return false;$("#subWrap").classList.remove("open");$("#authWrap").classList.add("open");toast("اعمل حسابك الحقيقي أولًا");return true};
   if(name==="live"){openLive();return}
+  if(name==="help"){openSupport();return}
   if(name==="managePosts"){
     if(needAuth())return;
     subOpen("🎬 إدارة المنشورات", uploads.length?uploads.map(p=>`
@@ -2834,7 +3071,7 @@ async function openSetting(name){
       <button class="setRow" id="pbAuto"><span>▶️ تشغيل تلقائي</span><span class="setState ${autoplayOn?"":"off"}">${autoplayOn?"شغال":"مقفل"}</span></button>
       <div class="setRow"><span>⏸️ دخول الملف أو أي صفحة<small>الفيديو يوقف تلقائيًا ولا يبقى شغالًا ورا الصفحة</small></span><span class="setState">شغال</span></div>`],
     display:["🌙 العرض",`<div class="setRow"><span>المظهر الداكن<small>لمحة داكنة مثل الفيديو، والمظهر الفاتح لسا ما انبنى</small></span><span class="setState">شغال</span></div>`],
-    language:["🌐 اللغة والدولة",`<div class="setRow"><span>${esc(globalLabel(serverMe)||"🌍 لمحة عالمية")}</span><span class="setState">شغال</span></div><p style="color:var(--mut);line-height:1.8">لمحة عالمية: عند إنشاء الحساب تختار دولتك اللي أنت فيها ولغتك، وتظهر بعلم دولتك في ملفك ومنشوراتك، وتقدر تصفّي اكتشف بدولة أو كل العالم. غيّر دولتك ولغتك من «تعديل الملف وصورتي». بصراحة: واجهة التطبيق لسا بالعربية، ولغتك المختارة تظهر في حسابك للناس.</p><button class="setRow" id="langEdit"><span>✏️ غيّر دولتي ولغتي</span><span>‹</span></button>`],
+    language:["🌐 اللغة والدولة",`<div class="setRow"><span>${esc(globalLabel(serverMe)||"🌍 لمحة عالمية")}</span><span class="setState">شغال</span></div><p style="color:var(--mut);line-height:1.8">لمحة عالمية: عند إنشاء الحساب تختار دولتك اللي أنت فيها ولغتك، وتظهر بعلم دولتك في منشوراتك واكتشف، وتقدر تصفّي اكتشف بدولة أو كل العالم. غيّر دولتك ولغتك من «تعديل الملف وصورتي». بصراحة: واجهة التطبيق لسا بالعربية، ولغتك المختارة تظهر للناس في اكتشف.</p><button class="setRow" id="langEdit"><span>✏️ غيّر دولتي ولغتي</span><span>‹</span></button>`],
     accessibility:["♿ صلاحية الوصول",`<label>حجم الخط</label><div class="chipRow" id="fontChips">
       ${[14,16,18,20].map(n=>`<button data-font="${n}" class="${(store.get("fontPx",16)===n)?"on":""}">${n}</button>`).join("")}</div>
       <button class="setRow" id="reduceMotion"><span>تقليل الحركة</span><span class="setState ${store.get("reduceMotion",false)?"":"off"}">${store.get("reduceMotion",false)?"شغال":"مقفل"}</span></button>`],
@@ -2844,7 +3081,6 @@ async function openSetting(name){
     freeSpace:["🧹 تحرير المساحة",`<button class="ghost" id="clearLocal2">مسح بيانات لمحة من هذا الجوال</button><p style="color:var(--mut)">يسجّل خروجك ويمسح اختياراتك المحلية. حسابك ومنشوراتك على الخادم ما تنمسح.</p>`],
     dataSaver:["📶 توفير البيانات",toggleRow("dataSaver","توفير البيانات","الفيديوهات ما تتحمل كاملة قبل ما توصلها")],
     background:["🌫 الخلفية",`<p style="color:var(--mut)">لمحة ما تشتغل في الخلفية ولا ترسل إشعارات والمتجر مغلق. الفيديو يوقف إذا طلعت من التطبيق.</p>`],
-    help:["🛟 مركز المساعدة",`<ul><li>النشر: اضغط + واختر فيديو، وعدّله ✂️، ثم انشر.</li><li>البث: 🔴 بث مباشر فوق، أو من الإعدادات LIVE.</li><li>الخادم نايم؟ انتظر نحو دقيقة وجرّب، هذا حد الخادم المجاني.</li><li>الفيديو كبير؟ حد الخادم المحدّث 100 ميجا، والحي قد يكون لسا 8 ميجا.</li></ul>`],
     privacyCenter:["🔐 مركز الخصوصية",`<ul><li>حساب عام = منشوراتك يراها أي شخص معه الرابط.</li><li>حساب خاص = للمقربين ومن تتابعهم ويتابعونك بس.</li><li>كلمة المرور مجزّأة، ولا موقع ولا جهات اتصال.</li><li>تقدر تنزّل بياناتك أو تحذف حسابك من «الحساب».</li><li>الخادم مجاني وقرصه مؤقت، فقد تُصفَّر الحسابات والمنشورات عند إعادة تشغيله.</li></ul>`],
     terms:["📄 الشروط والسياسات",`<ul><li>انشر بس محتواك أو ما عندك حق نشره.</li><li>لا حسابات وهمية ولا انتحال ولا إزعاج للناس.</li><li>تقدر تبلّغ عن أي منشور من زر المشاركة ↗.</li><li>لمحة على خادم مجاني بلا ضمان بقاء البيانات.</li></ul>`],
   };
