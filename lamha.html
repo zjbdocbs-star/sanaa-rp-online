@@ -621,6 +621,13 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
   <section class="page" id="settingsPage">
     <div class="setHead"><button id="settingsBack" aria-label="رجوع للملف">›</button><h1 style="margin:0">الإعدادات والخصوصية</h1></div>
     <div class="setCard"><div id="settingsAccount">زائر — لم تسجّل حسابًا حقيقيًا بعد</div></div>
+    <div class="setGroup">تحديث المنصة الشامل</div>
+    <div class="setCard" id="platformUpdateCard"><h2>✨ لمحة 2.66.0 — كل شيء تحدّث</h2>
+      <p>الحسابات ترجع تلقائيًا وما تختفي، المتابعون ينحفظون، الرسائل تنرسل حتى لو صفّر الخادم، البث كامل الشاشة مع طلوع ضيوف، الشكاوى تجي مباشرة بلا مفتاح، والإدارة تراقب وتحظر تلقائيًا. لا حسابات ولا فيديوهات ولا أرقام وهمية.</p>
+      <p id="platformUpdateState">اضغط الزر لفحص الخادم الحي الآن ومعرفة وش صار حيًا فعلًا.</p>
+      <button class="primary" id="platformUpdateCheck">🔄 افحص الخادم وحدّث كل شيء</button>
+      <p style="font-size:13px;color:#666">بصراحة: الخادم مجاني، ينام بعد نحو 15 دقيقة خمول وقرصه مؤقت فقد تُصفَّر بياناته عند إعادة النشر، ونسخ حساباتك ومتابعاتك على جوالك ترجعها. دخول جوجل مهيأ لكنه بوضع الاختبار (Testing) لمستخدم اختبار حتى يُنشر عامًا.</p>
+    </div>
     <div class="setGroup">النشاط</div>
     <div class="setList">
       <button class="setRow" data-set="managePosts"><span>🎬 إدارة المنشورات<small>ظهور المنشور والتعليقات وتعديل الفيديو وحذفه</small></span><span>‹</span></button>
@@ -691,7 +698,7 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
       <li>الخادم مجاني: ينام بعد نحو 15 دقيقة خمول وأول فتح ينتظر نحو دقيقة، وقرصه مؤقت فقد تُصفَّر الحسابات والمنشورات والبثوث عند إعادة تشغيله أو نشره. حد الفيديو في الخادم المحدّث 100 ميجا، والحي الآن قد يكون لسا 8 ميجا حتى يُرفع التحديث.</li>
       <li>البث المباشر صوت وصورة مباشرة بين الجوالات؛ الخادم المجاني يوصل التعريف فقط ولا يسجّل البث. قد ما يتصل في بعض الشبكات لأن خادم الترحيل بفلوس.</li>
     </ul></div>
-    <p style="color:var(--mut);text-align:center">لمحة 2.59.0 — لا حسابات وهمية ولا فيديوهات وهمية</p>
+    <p style="color:var(--mut);text-align:center">لمحة 2.66.0 — لا حسابات وهمية ولا فيديوهات وهمية</p>
   </section>
 
   <section id="chatWrap" aria-label="محادثة خاصة">
@@ -1142,8 +1149,11 @@ function refreshSavedSnapshot(){
   const acc=savedAccount();
   if(acc&&serverMe&&acc.handle===serverMe.handle&&(acc.password||acc.provider==="google"||acc.token))
     saveAccountForever(serverMe,null,acc.country,acc.language,token);
+  else if(serverMe&&token&&!savedAccounts().some(a=>a.handle===serverMe.handle))
+    saveAccountForever(serverMe,null,serverMe.country,serverMe.language,token);
 }
 function applyAuthData(d,password,country,language){
+  store.set("explicitLogout",null);restoreRetryAttempts=0;
   authEpoch++;
   token=d.token;serverMe=d.me;
   store.set("token",token);store.set("serverMe",serverMe);
@@ -1155,72 +1165,111 @@ function applyAuthData(d,password,country,language){
   saveAccountForever(d.me,password,country,language,d.token);
   setFollowing(d.me.followingList||d.me.friendsList||[]);
   sessionNoticeShown=false;
+  try{setTimeout(()=>{if(typeof flushPendingChatSend==="function")flushPendingChatSend()},900)}catch(e){}
 }
 let restoringAccount=false,lastRestoreAt=0,restorePromise=null,restoreLastError="";
-async function restoreSavedAccount(announce,targetHandle){
+let restoreRetryTimer=null,restoreRetryAttempts=0;
+function scheduleAccountRestore(delay){
+  if(token&&serverMe)return;
+  if(store.get("explicitLogout",null))return;
+  if(!savedAccounts().some(a=>a.password||a.token))return;
+  if(restoreRetryTimer)return;
+  restoreRetryTimer=setTimeout(async()=>{
+    restoreRetryTimer=null;
+    if(token&&serverMe)return;
+    if(store.get("explicitLogout",null))return;
+    restoreRetryAttempts++;
+    const ok=await restoreSavedAccount(true);
+    if(ok){restoreRetryAttempts=0;loadFeed(true);return}
+    if(restoreRetryAttempts<12)
+      scheduleAccountRestore(Math.min(60000,5000*Math.pow(2,Math.min(restoreRetryAttempts,4))));
+  },delay||5000);
+}
+window.addEventListener("online",()=>{restoreRetryAttempts=0;scheduleAccountRestore(500)});
+document.addEventListener("visibilitychange",()=>{
+  if(!document.hidden&&!(token&&serverMe)){restoreRetryAttempts=0;scheduleAccountRestore(500)}});
+async function tryRestoreOne(acc){
+  /* 1) The account's own saved session: instant real switch. */
+  if(acc.token){
+    try{
+      const d=await api("/api/lamha/feed",{keepAuth:true,authToken:acc.token});
+      if(d.me&&d.me.handle===acc.handle){
+        applyAuthData({token:acc.token,me:d.me},acc.password||"",acc.country,acc.language);
+        updateAuthUI();try{renderProfile()}catch(e){}
+        return true;
+      }
+    }catch(e){/* dead token / sleeping server: fall through */}
+  }
+  /* 2) Google-only account with a dead session needs one Google tap. */
+  if(!acc.password){
+    restoreLastError=acc.provider==="google"?"google":"no-password";
+    return false;
+  }
+  /* 3) Password account: log in again, recreating it if the free
+     server wiped it, retrying while the free server wakes up. */
+  const body={name:acc.name||acc.handle,handle:acc.handle,email:acc.email||"",
+    password:acc.password,country:acc.country||"YE",language:acc.language||"ar"};
+  let d=null,lastErr=null;
+  for(let attempt=0;attempt<4&&!d;attempt++){
+    try{d=await api("/api/lamha/login",{keepAuth:true,noAuth:true,method:"POST",body:JSON.stringify(body)})}
+    catch(e){lastErr=e;
+      if(e.status===401){
+        try{d=await api("/api/lamha/register",{keepAuth:true,noAuth:true,method:"POST",body:JSON.stringify(body)})}
+        catch(e2){lastErr=e2;
+          if(e2.status===409){
+            try{d=await api("/api/lamha/login",{keepAuth:true,noAuth:true,method:"POST",
+              body:JSON.stringify(Object.assign({},body,{handle:""}))})}
+            catch(e3){lastErr=e3}
+          }
+        }
+        break;
+      }
+      if(attempt<3)await new Promise(r=>setTimeout(r,4000));
+    }
+  }
+  if(!d){restoreLastError=(lastErr&&lastErr.message)||"الخادم ما رد";return false}
+  if(d.me.handle!==acc.handle){restoreLastError="رجع حساب ثاني غير اللي اخترته";return false}
+  const snap=acc.profile;
+  applyAuthData(d,acc.password,acc.country,acc.language);
+  if(snap&&(snap.bio||snap.avatar||snap.cover||(snap.links||[]).length||snap.whatsapp)){
+    const pb={name:snap.name||acc.name,bio:snap.bio||"",links:snap.links||[],
+      whatsapp:snap.whatsapp||"",country:acc.country||"YE",language:acc.language||"ar"};
+    if(snap.avatar)pb.avatar=snap.avatar;
+    if(snap.cover)pb.cover=snap.cover;
+    store.set("pendingProfile",{handle:acc.handle,body:pb,at:Date.now()});
+    if(snap.avatar)store.set("myAvatar",{handle:acc.handle,avatar:snap.avatar});
+    applyPending();syncPendingProfile(false);
+  }
+  updateAuthUI();try{renderProfile()}catch(e){}
+  return true;
+}
+async function restoreSavedAccount(announce,targetHandle,force){
   if(restorePromise){try{await restorePromise}catch(e){}}
-  const acc=targetHandle?savedAccounts().find(a=>a.handle===targetHandle):savedAccount();
-  if(!acc||!acc.handle)return false;
-  if(!targetHandle&&Date.now()-lastRestoreAt<15000)return false;
+  if(!targetHandle&&store.get("explicitLogout",null))return false;
+  const active=savedAccount();
+  const candidates=targetHandle
+    ?savedAccounts().filter(a=>a.handle===targetHandle)
+    :(active?[active,...savedAccounts().filter(a=>a.handle!==active.handle)]:savedAccounts());
+  if(!candidates.length)return false;
+  if(!force&&!targetHandle&&Date.now()-lastRestoreAt<3000)return false;
   lastRestoreAt=Date.now();restoreLastError="";
   restorePromise=(async()=>{
     restoringAccount=true;
     try{
-      /* 1) The account's own saved session: instant real switch. */
-      if(acc.token){
-        try{
-          const d=await api("/api/lamha/feed",{keepAuth:true,authToken:acc.token});
-          if(d.me&&d.me.handle===acc.handle){
-            applyAuthData({token:acc.token,me:d.me},acc.password||"",acc.country,acc.language);
-            updateAuthUI();try{renderProfile()}catch(e){}
-            if(announce)toast("حسابك محفوظ ورجّعناه لك تلقائيًا ✓");
-            return true;
-          }
-        }catch(e){/* dead token / sleeping server: fall through */}
-      }
-      /* 2) Google-only account with a dead session needs one Google tap. */
-      if(!acc.password){
-        restoreLastError=acc.provider==="google"?"google":"no-password";
-        return false;
-      }
-      /* 3) Password account: log in again, recreating it if the free
-         server wiped it, retrying while the free server wakes up. */
-      const body={name:acc.name||acc.handle,handle:acc.handle,email:acc.email||"",
-        password:acc.password,country:acc.country||"YE",language:acc.language||"ar"};
-      let d=null,lastErr=null;
-      for(let attempt=0;attempt<4&&!d;attempt++){
-        try{d=await api("/api/lamha/login",{keepAuth:true,noAuth:true,method:"POST",body:JSON.stringify(body)})}
-        catch(e){lastErr=e;
-          if(e.status===401){
-            try{d=await api("/api/lamha/register",{keepAuth:true,noAuth:true,method:"POST",body:JSON.stringify(body)})}
-            catch(e2){lastErr=e2;
-              if(e2.status===409){
-                try{d=await api("/api/lamha/login",{keepAuth:true,noAuth:true,method:"POST",
-                  body:JSON.stringify(Object.assign({},body,{handle:""}))})}
-                catch(e3){lastErr=e3}
-              }
-            }
-            break;
-          }
-          if(attempt<3)await new Promise(r=>setTimeout(r,4000));
+      /* Mohammed: "وين الحسابات / حساباتي اختفت" — he was a guest
+         with his own photo showing. Causes: only the active account
+         was tried (a Google-only / banned / stale-password active
+         account blocked the others), and one failed attempt while
+         the free server was redeploying/waking was never retried.
+         Now every saved account is tried in turn, and failures are
+         retried automatically with backoff (scheduleAccountRestore). */
+      for(const acc of candidates){
+        if(await tryRestoreOne(acc)){
+          if(announce)toast("حسابك محفوظ ورجّعناه لك تلقائيًا ✓ ما اختفى");
+          return true;
         }
       }
-      if(!d){restoreLastError=(lastErr&&lastErr.message)||"الخادم ما رد";return false}
-      if(d.me.handle!==acc.handle){restoreLastError="رجع حساب ثاني غير اللي اخترته";return false}
-      const snap=acc.profile;
-      applyAuthData(d,acc.password,acc.country,acc.language);
-      if(snap&&(snap.bio||snap.avatar||snap.cover||(snap.links||[]).length||snap.whatsapp)){
-        const pb={name:snap.name||acc.name,bio:snap.bio||"",links:snap.links||[],
-          whatsapp:snap.whatsapp||"",country:acc.country||"YE",language:acc.language||"ar"};
-        if(snap.avatar)pb.avatar=snap.avatar;
-        if(snap.cover)pb.cover=snap.cover;
-        store.set("pendingProfile",{handle:acc.handle,body:pb,at:Date.now()});
-        if(snap.avatar)store.set("myAvatar",{handle:acc.handle,avatar:snap.avatar});
-        applyPending();syncPendingProfile(false);
-      }
-      updateAuthUI();try{renderProfile()}catch(e){}
-      if(announce)toast("حسابك محفوظ ورجّعناه لك تلقائيًا ✓ ما تحتاج تنشئ حساب كل مرة");
-      return true;
+      return false;
     }catch(e){restoreLastError=e.message||"الخادم ما رد";return false}
     finally{restoringAccount=false}
   })();
@@ -1232,8 +1281,8 @@ async function restoreSavedAccount(announce,targetHandle){
    re-created in the background, without switching the current one.
    Google-only accounts still need one Google tap. */
 let restoringAllAt=0;
-async function restoreAllSavedAccounts(){
-  if(Date.now()-restoringAllAt<10*60*1000)return;
+async function restoreAllSavedAccounts(force){
+  if(!force&&Date.now()-restoringAllAt<10*60*1000)return;
   restoringAllAt=Date.now();
   for(const acc of savedAccounts()){
     if(!acc.password||acc.provider==="google")continue;
@@ -1269,7 +1318,7 @@ async function api(path,opts){
   const data=await r.json().catch(()=>({ok:false,error:"الخادم ما رد، جرّب بعد شوي"}));
   if(!r.ok||data.ok===false){
     if(r.status===401&&!opts.keepAuth&&!opts._retried&&!/\/api\/lamha\/(login|register|google\/exchange)/.test(path)){
-      if(await restoreSavedAccount(true))return api(path,Object.assign({},opts,{_retried:true,authToken:""}));
+      if(await restoreSavedAccount(true,null,true))return api(path,Object.assign({},opts,{_retried:true,authToken:""}));
       if(token)expireSession(sentToken);
       const e=new Error(SESSION_DEAD_MSG);e.status=401;e.sessionExpired=true;throw e;
     }
@@ -1543,13 +1592,13 @@ async function loadFeed(silent){
     serverVideoMaxBytes=Number(d.videoMaxBytes)||0;
     if(!d.me&&(token||savedAccount())){
       if(await restoreSavedAccount(true))return loadFeed(true);
-      if(token&&expireSession()&&!sessionNoticeShown){
-        sessionNoticeShown=true;
-        setTimeout(()=>{
-          if(savedAccounts().length){openSwitchAccounts();
-            toast("الخادم المجاني صفّر حساباته، بس حساباتك محفوظة على جوالك ما اختفت — اضغط حسابك ويرجع فورًا")}
-          else{openAuth();toast(SESSION_DEAD_MSG)}},600);
-      }
+      if(token)expireSession();
+      if(savedAccounts().length&&!store.get("explicitLogout",null)){
+        scheduleAccountRestore(5000);
+        if(!sessionNoticeShown){sessionNoticeShown=true;
+          setTimeout(()=>toast("حساباتك محفوظة على جوالك ما اختفت ✓ جارٍ استرجاعها تلقائيًا…"),600)}
+      }else if(!sessionNoticeShown){sessionNoticeShown=true;
+        setTimeout(()=>{openAuth();toast(SESSION_DEAD_MSG)},600)}
     }
     realAccounts=d.accounts||[];liveRooms=d.lives||[];
     if(d.me&&d.me.settings){mySettings=d.me.settings;store.set("mySettings",mySettings)}
@@ -1581,6 +1630,7 @@ async function loadFeed(silent){
   }catch(e){
     if(!posts.length){feedState="error";renderFeed(currentId)}
     if(!feedRetried){feedRetried=true;setTimeout(()=>loadFeed(true),5000)}
+    scheduleAccountRestore(8000);
     if(!silent)toast("الخادم المجاني نايم أو ما رد، انتظر دقيقة وجرّب");return false}
 }
 function updateAuthUI(){
@@ -2260,6 +2310,21 @@ function renderSettings(){
   const ps=$("#privateState");
   if(ps)ps.textContent=mySettings.private?"خاص — منشوراتك للمقربين ومن تتابعهم ويتابعونك بس":"عام — أي شخص يقدر يشوف منشوراتك";
 }
+
+/* ===== platform update center 2.66.0: live server truth, no fake status ===== */
+async function checkPlatformUpdate(){
+  const el=$("#platformUpdateState");if(!el)return;
+  el.textContent="جارٍ فحص الخادم الحي… قد يحتاج نحو دقيقة إذا كان نايمًا.";
+  try{
+    const r=await fetch(API+"/health",{cache:"no-store"});const h=await r.json();
+    const yes=(k,label)=>(h[k]?"✅ ":"⏳ ")+label+(h[k]?" حي":" لسا ما صار حيًا — يحتاج رفع الخادم");
+    el.innerHTML=[yes("lamhaAccountsAutoRestore","استرجاع الحسابات تلقائيًا"),yes("lamhaFollowersSaved","حفظ المتابعين"),yes("lamhaMessageSendRecovery","استعادة إرسال الرسائل"),yes("lamhaLiveFullScreen","البث كامل الشاشة"),yes("lamhaLiveGuests","طلوع ضيوف البث"),yes("lamhaComplaintDirectNotify","الشكاوى مباشرة بلا مفتاح"),yes("lamhaComplaintAutoBan","حظر الإدارة التلقائي"),yes("lamhaAdminAssistant","مساعد الإدارة"),yes("lamhaGoogleConfigured","دخول جوجل (وضع الاختبار)")].join("<br>")
+      +"<br>حسابات حقيقية على الخادم الآن: "+(h.lamhaUsers||0)+" — منشورات حقيقية: "+(h.lamhaPosts||0);
+    if(typeof loadFeed==="function")loadFeed();
+    if(typeof restoreSavedAccount==="function")restoreSavedAccount(true,null,true);
+  }catch(e){el.textContent="ما قدرنا نوصل للخادم الآن — تأكد من الإنترنت واضغط مرة ثانية. حساباتك المحفوظة على جوالك ما راحت."}
+}
+document.addEventListener("click",e=>{if(e.target&&e.target.id==="platformUpdateCheck")checkPlatformUpdate()});
 function openSettings(){pauseAllVideos();renderSettings();iconizeSettings($("#settingsPage"));showPage("settings")}
 $("#settingsGear").onclick=openSettings;
 $("#profileMenuBtn").onclick=openProfileMenu;
@@ -2271,9 +2336,18 @@ $("#topSearch").onclick=()=>{showPage("discover");setTimeout(()=>$("#searchInput
 let viewing=null; // null = my profile; else public user object from server
 let profilePosts=[], profileReposts=[], ptab="posts";
 function myPublic(){return serverMe&&token?serverMe:null}
+function savedSnapshotUser(){
+  const acc=savedAccount();if(!acc)return null;
+  const p=acc.profile||{},m=acc.me||{};
+  return{name:acc.name||m.name||acc.handle,handle:acc.handle,
+    avatar:p.avatar||"",cover:p.cover||"",bio:p.bio||m.bio||"",
+    following:m.following||0,friends:m.friends,followers:m.followers||0,
+    likes:m.likes||0,posts:m.posts||0,private:!!m.private,
+    googleLinked:!!acc.googleLinked,_restoring:true};
+}
 function renderProfile(){
   const me=myPublic();
-  const u=viewing||me;
+  const u=viewing||me||savedSnapshotUser();
   const isMine=!viewing;
   $("#profileBack").style.display=viewing?"grid":"none";
   $("#coverName").textContent=u?u.name:"زائر";
@@ -2283,7 +2357,7 @@ function renderProfile(){
     if(out&&out!==coverSrc&&((viewing||myPublic())||{}).cover===coverSrc)
       $("#myCover").style.backgroundImage=`url("${out}")`;});
   $("#myName").textContent=u?u.name:"زائر";
-  $("#myHandle").textContent=u?"@"+u.handle:"لم تسجّل حسابًا حقيقيًا بعد";
+  $("#myHandle").textContent=u?("@"+u.handle+(u._restoring?" · جارٍ استرجاع حسابك تلقائيًا… ما اختفى ✓":"")):"لم تسجّل حسابًا حقيقيًا بعد";
   $("#myAvatar").innerHTML=(u&&u.avatar)||(isMine&&myAvatarSrc())?`<img src="${(u&&u.avatar)||myAvatarSrc()}" alt="">`:esc(((u&&u.name)||"ز")[0]);
   $("#stFollowing").textContent=fmt(isMine?following.size:(u?(u.following||0):0));
   $("#stFriends").textContent=fmt(isMine?following.size:(u?((u.friends!=null?u.friends:u.following)||0):0));
@@ -3096,7 +3170,7 @@ async function switchToAccount(handle){
   }
   const target=savedAccounts().find(a=>a.handle===handle);
   if(!target)return toast("هذا الحساب مو محفوظ على جوالك");
-  switchingAccount=true;
+  switchingAccount=true;store.set("explicitLogout",null);restoreRetryAttempts=0;
   const prevToken=token,prevMe=serverMe,prevActive=store.get("activeSavedHandle",null);
   $$("#switchList [data-switch]").forEach(b=>{
     b.disabled=true;
@@ -3138,7 +3212,7 @@ function removeAccountFromSwitch(handle){
   if(!confirm("أحذف @"+handle+" من الحسابات المحفوظة على جوالك؟ الحساب نفسه ما ينحذف من لمحة."))return;
   const wasCurrent=serverMe&&serverMe.handle===handle;
   removeSavedAccount(handle);
-  if(wasCurrent){
+  if(wasCurrent){store.set("explicitLogout",handle);
     token=null;serverMe=null;viewing=null;profilePosts=[];
     profile={name:"زائر",handle:""};
     store.set("token",null);store.set("serverMe",null);
@@ -3155,6 +3229,7 @@ $("#switchAddBtn").onclick=()=>{
 };
 function doLogout(){
   const current=serverMe&&serverMe.handle;
+  store.set("explicitLogout",current||"1");
   token=null;serverMe=null;viewing=null;profilePosts=[];profile={name:"زائر",handle:""};
   store.set("token",null);store.set("serverMe",null);
   renderProfile();updateAuthUI();toast("سجّلت خروجك، وحسابك باقٍ محفوظًا في «تبديل الحساب»");loadFeed(true)};
@@ -5052,16 +5127,28 @@ function renderChatMsgs(msgs){
     :`<div class="empty">لسا ما في رسائل بينكم. اكتب أول رسالة تحت، أو أرسل صورة 🖼️</div>`;
   box.scrollTop=box.scrollHeight;
 }
+const chatRestoreTried=new Set();
 async function loadChat(){
   if(!chatWith)return;
   try{const d=await api("/api/lamha/messages?with="+encodeURIComponent(chatWith));
     $("#chatName").textContent=d.with.name;$("#chatHandle").textContent="@"+d.with.handle;
     $("#chatAvatar").innerHTML=d.with.avatar?`<img src="${d.with.avatar}" alt="">`:esc((d.with.name||d.with.handle)[0]);
     renderChatMsgs(d.messages||[]);
-  }catch(e){toast(e.status===404?"الخادم الحي لسا قديم، الرسائل الخاصة تشتغل أول ما يتحدث":e.message)}
+  }catch(e){
+    if(e.status===404&&chatWith&&!chatRestoreTried.has(chatWith)){
+      chatRestoreTried.add(chatWith);
+      toast("الخادم المجاني صفّر الحسابات — أرجّع حساباتك المحفوظة من جوالك…");
+      await restoreAllSavedAccounts(true);
+      if(!(token&&serverMe))await restoreSavedAccount(false,null,true);
+      return loadChat();
+    }
+    toast(e.status===404?"هذا الحساب مو موجود في لمحة الآن — لازم يسجّل حسابًا حقيقيًا أولًا، أو يفتح لمحة من جواله عشان يرجع حسابه":e.message)}
 }
 async function openChat(handle){
-  if(!token){$("#authWrap").classList.add("open");toast("سجّل دخولك أولًا عشان تراسل الناس");return}
+  if(!token){toast("جارٍ استرجاع حسابك عشان تراسل…");
+    if(!await restoreSavedAccount(false,null,true)){
+      $("#authWrap").classList.add("open");
+      toast(restoreLastError==="google"?"حسابك بجوجل — اضغط زر جوجل مرة واحدة وبعدها تراسل على طول":"سجّل دخولك أولًا عشان تراسل الناس");return}}
   chatWith=handle;pauseAllVideos();
   $("#chatName").textContent="محادثة";$("#chatHandle").textContent="@"+handle;
   $("#chatMsgs").innerHTML=`<div class="empty">جارٍ تحميل المحادثة…</div>`;
@@ -5092,6 +5179,62 @@ $("#chatPlus").onclick=()=>$("#chatPlusMenu").classList.toggle("show");
 $("#chatPlusImage").onclick=()=>$("#chatImageFile").click();
 $("#chatPlusCamera").onclick=()=>$("#chatCameraFile").click();
 $("#chatPlusVoice").onclick=()=>{$("#chatPlusMenu").classList.remove("show");toggleChatVoice()};
+/* Mohammed: "ليش مقدر ارسل" — video: he typed a message, pressed
+   send, and only got the "free server wiped the accounts" toast; the
+   message never went. Causes: his session was dead after a redeploy
+   and the one restore try was throttled/blocked, and the other
+   account (his second saved account) had also been wiped off the
+   server so the recipient 404'd. Fix: sending now recovers by
+   itself — force-restore his account, re-create his other saved
+   accounts on the server, wake-retry while the free server sleeps,
+   then re-send the SAME message. Text/image stay in the box until
+   it really sends. If he must log in (Google-only / no saved copy),
+   the message is kept as pending and sends itself right after
+   login. Moderation/blocked refusals stay honest and are not
+   retried. */
+let chatSending=false;
+async function sendMessageRecovery(payload){
+  let lastErr=null;
+  for(let attempt=0;attempt<5;attempt++){
+    try{return await api("/api/lamha/messages",{method:"POST",body:JSON.stringify(payload)})}
+    catch(e){lastErr=e;
+      if(e.code==="MODERATION_BAN"||e.code==="ACCOUNT_BANNED"||e.status===403||e.status===400)throw e;
+      if(e.status===401||e.sessionExpired){
+        toast("الخادم المجاني صفّر الحسابات — أرجّع حسابك من جوالك وأرسل رسالتك…");
+        if(await restoreSavedAccount(false,null,true))continue;
+        store.set("pendingChatSend",Object.assign({},payload,{at:Date.now()}));
+        $("#authWrap").classList.add("open");
+        const pe=new Error(restoreLastError==="google"
+          ?"رسالتك محفوظة ✓ حسابك بجوجل — اضغط زر جوجل مرة واحدة وبتنرسل وحدها"
+          :"رسالتك محفوظة ✓ سجّل دخولك أو اعمل حسابك بنفس الاسم وبتنرسل وحدها");
+        pe.pending=true;throw pe;
+      }
+      if(e.status===404){
+        toast("حساب الطرف الثاني صفّره الخادم المجاني — أرجّعه من جوالك وأرسل…");
+        await restoreAllSavedAccounts(true);
+        if(!(token&&serverMe))await restoreSavedAccount(false,null,true);
+        if(attempt<2)continue;
+        throw new Error("هذا الحساب مو موجود في لمحة الآن — لازم صاحبه يفتح لمحة من جواله عشان يرجع حسابه، وبعدها رسالتك تنرسل. رسالتك باقية في الخانة");
+      }
+      if(!e.status&&attempt<3){toast("الخادم المجاني نايم — أصحّيه وأرسل رسالتك…");
+        await new Promise(r=>setTimeout(r,5000));continue}
+      throw e;
+    }
+  }
+  throw lastErr||new Error("ما انرسلت الرسالة، جرّب مرة ثانية");
+}
+async function flushPendingChatSend(){
+  const pend=store.get("pendingChatSend",null);
+  if(!pend||!pend.to||chatSending||!(token&&serverMe))return;
+  if(serverMe.handle===pend.to){store.set("pendingChatSend",null);return}
+  store.set("pendingChatSend",null);chatSending=true;
+  try{await sendMessageRecovery(pend);
+    toast("انرسلت رسالتك المحفوظة ✓");
+    if(chatWith===pend.to){$("#chatInput").value="";chatImageData="";
+      $("#chatPreview").classList.remove("show");chatSendToggle();await loadChat()}
+  }catch(e){if(!e.pending)toast(e.message)}
+  finally{chatSending=false}
+}
 async function toggleChatVoice(){
   if(chatRecorder&&chatRecorder.state==="recording"){chatRecorder.stop();return}
   if(!navigator.mediaDevices||!window.MediaRecorder)return toast("جوالك ما يدعم التسجيل الصوتي هنا");
@@ -5105,8 +5248,8 @@ async function toggleChatVoice(){
       const blob=new Blob(chatRecChunks,{type:chatRecorder.mimeType||"audio/webm"});
       if(blob.size>1000000)return toast("الرسالة الصوتية طويلة على الخادم المجاني، سجّل أقصر");
       const audio=await fileToDataURL(blob);
-      try{await api("/api/lamha/messages",{method:"POST",body:JSON.stringify({to:chatWith,text:"",audio})});await loadChat()}
-      catch(e){toast(e.status===404?"الخادم الحي لسا قديم، إرسال الصوت يشتغل أول ما يتحدث":e.message)}
+      try{chatSending=true;await sendMessageRecovery({to:chatWith,text:"",audio});await loadChat()}
+      catch(e){toast(e.message)}finally{chatSending=false}
     };
     chatRecorder.start();$("#chatMic").classList.add("rec");$("#chatMic").textContent="⏹";
     toast("يسجّل… اضغط الميكروفون مرة ثانية للإرسال");
@@ -5115,12 +5258,12 @@ async function toggleChatVoice(){
 }
 $("#chatMic").onclick=toggleChatVoice;
 async function sendChat(){
-  const v=$("#chatInput").value.trim();if((!v&&!chatImageData)||!chatWith)return;
-  $("#chatSend").disabled=true;
-  try{await api("/api/lamha/messages",{method:"POST",body:JSON.stringify({to:chatWith,text:v,image:chatImageData})});
+  const v=$("#chatInput").value.trim();if((!v&&!chatImageData)||!chatWith||chatSending)return;
+  chatSending=true;$("#chatSend").disabled=true;
+  try{await sendMessageRecovery({to:chatWith,text:v,image:chatImageData});
     $("#chatInput").value="";chatImageData="";$("#chatPreview").classList.remove("show");chatSendToggle();await loadChat();
-  }catch(e){toast(e.status===404?"الخادم الحي لسا قديم، إرسال الصورة يشتغل أول ما يتحدث":e.message)}
-  $("#chatSend").disabled=false;
+  }catch(e){toast(e.message)}
+  chatSending=false;$("#chatSend").disabled=false;
 }
 $("#chatSend").onclick=sendChat;
 $("#chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")sendChat()});
@@ -5160,6 +5303,7 @@ $("#dmList").before(dmRefresh);
 
 fillGlobalSelects();updateAuthUI();renderFeed();renderProfile();consumeGoogleReturn();
 loadVault().then(()=>{try{renderFeed(currentId);renderProfile()}catch(e){}});
+if(token&&serverMe)refreshSavedSnapshot();
 loadFeed(true).then(()=>{refreshMyProfile();
   const u=new URLSearchParams(location.search).get("u");
   if(u)openProfile(u)});
