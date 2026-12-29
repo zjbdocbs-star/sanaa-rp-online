@@ -574,6 +574,11 @@ function lamhaPublicTicket(t, admin) {
     complaintType: t.complaintType || '', target: t.target || '', priority: t.priority || '',
     desiredAction: t.desiredAction || '',
     status: t.status, reply: t.reply || '', assignee: t.assignee,
+    investigation: t.investigation ? (admin ? t.investigation : {
+      action: t.investigation.action, targetHandle: t.investigation.targetHandle || '',
+      targetName: t.investigation.targetName || '', reason: t.investigation.reason || '',
+      days: t.investigation.days || 0, permanent: !!t.investigation.permanent,
+      outcome: t.investigation.outcome || '', at: t.investigation.at || 0 }) : undefined,
     handle: admin ? t.handle : undefined, name: admin ? t.name : undefined,
     diagnostics: admin ? (t.diagnostics || {}) : undefined,
     at: t.at, updatedAt: t.updatedAt };
@@ -731,6 +736,262 @@ function lamhaBannedResponse(u) {
     moderation: b };
 }
 
+
+/* Mohammed: "تربط تطبيق اشكوي في برنامج الادارة اي شكوئ توص في
+   تطبيق اشكوي تطبيق الادارة يبحث عن اسم الشخص وبشوف اش اسيب وا
+   يحظره تلقاين" — complaints app linked to the admin program: every
+   complaint that arrives is investigated by the admin engine at once.
+   It searches for the named person (exact @handle first, then display
+   name / handle written in the target field or the complaint text),
+   looks at the reason (complaint type + text) and at the person's own
+   content on the server (posts/captions/tags, their comments, live
+   title, profile, prior moderation history, reports and other
+   complaints against them), then AUTO-BANS when the complaint is
+   about a person and a bannable reason — escalating like the rest of
+   moderation (1d, 7d, 30d; severe 7d/30d, repeat severe permanent),
+   revoking sessions and ending their live. The investigation (who
+   was searched, who was found, the reason, the evidence found, the
+   action) is stored on the ticket, shown in the complaints inbox and
+   in the admin app's complaints tab, logged in the moderation log,
+   and the complainant gets a factual reply. Safeguards: a technical
+   complaint never bans anyone, a complaint against yourself never
+   bans you, an unidentified name bans nobody (reply asks for the
+   exact @handle), one ticket investigates once, and the admin
+   switches (moderation / auto-ban) still govern it — with auto-ban
+   off the investigation is recorded for Mohammed instead. Appeal is
+   the complaints/support path and Mohammed can unban in the admin
+   app. HONEST LIMIT: the free server cannot see inside live/video
+   frames, so for those the reason is the complaint + caption/tags/
+   reports; a ban can be wrong if a complaint is false, which is why
+   the first ban is short and fully logged with its reason. */
+const LAMHA_COMPLAINT_BANNABLE = ['شكوى على حساب','شكوى على منشور أو فيديو','شكوى على تعليق',
+  'شكوى على رسالة خاصة','شكوى على بث مباشر','إساءة أو تحرش','انتحال شخصية','محتوى مسيء'];
+const LAMHA_COMPLAINT_SEVERE = ['إساءة أو تحرش','محتوى مسيء','انتحال شخصية'];
+function lamhaFindComplaintTarget(ticket) {
+  const users = Object.values(lamha.users)
+    .filter(u => usernameKey(u.handle) !== usernameKey(ticket.handle || ''));
+  const hayTarget = lamhaModNormalize(ticket.target || '');
+  const hayAll = lamhaModNormalize((ticket.target || '') + ' ' + (ticket.message || ''));
+  // 1) exact @handle written anywhere in target/message
+  for (const m of String((ticket.target || '') + ' ' + (ticket.message || '')).matchAll(/@([A-Za-z0-9_.-]{2,40})/g)) {
+    const u = lamha.users[usernameKey(m[1])];
+    if (u && usernameKey(u.handle) !== usernameKey(ticket.handle || '')) return u;
+  }
+  // 2) exact handle or display name in the target field
+  const bare = hayTarget.replace(/^@/, '').trim();
+  if (bare) {
+    const exact = users.find(u => lamhaModNormalize(u.handle) === bare || lamhaModNormalize(u.name) === bare);
+    if (exact) return exact;
+  }
+  // 3) longest name/handle contained in target, then in the whole text
+  let best = null, bestLen = 0;
+  for (const u of users) {
+    for (const cand of [u.name, u.handle]) {
+      const n = lamhaModNormalize(cand || '').trim();
+      if (n.length >= 3 && hayTarget.includes(n) && n.length > bestLen) { best = u; bestLen = n.length; }
+    }
+  }
+  if (best) return best;
+  for (const u of users) {
+    for (const cand of [u.name, u.handle]) {
+      const n = lamhaModNormalize(cand || '').trim();
+      if (n.length >= 4 && hayAll.includes(n) && n.length > bestLen) { best = u; bestLen = n.length; }
+    }
+  }
+  return best;
+}
+function lamhaComplaintEvidence(u) {
+  const ev = [];
+  const scan = (source, text) => {
+    if (!text || ev.length >= 6) return;
+    const a = lamhaModAnalyze(text);
+    if (a.violation) ev.push({ source, label: a.label, score: a.score, excerpt: cleanText(text, 160) });
+  };
+  scan('profile', [u.name, u.bio].filter(Boolean).join(' '));
+  for (const post of lamha.posts.filter(x => x.handle === u.handle).slice(-30)) {
+    scan('post', [post.cap, post.tags].filter(Boolean).join(' '));
+    if ((post.reports || []).length >= 3)
+      ev.push({ source: 'reports', label: 'منشور عليه ' + post.reports.length + ' بلاغات', score: 60,
+        excerpt: cleanText(post.cap || '', 160) });
+  }
+  for (const post of lamha.posts.slice(-100))
+    for (const c of (post.comments || [])) if (c.handle === u.handle) scan('comment', c.text);
+  for (const msg of lamha.messages.filter(x => x.from === u.handle).slice(-50)) scan('message', msg.text);
+  for (const [, live] of lamhaLives) if (live.host === u.handle) scan('live', [live.title, live.topic].filter(Boolean).join(' '));
+  return ev.sort((a, b) => b.score - a.score).slice(0, 6);
+}
+function lamhaInvestigateComplaint(ticket) {
+  if (!ticket || ticket.kind !== 'complaint' || ticket.investigation) return ticket && ticket.investigation;
+  const cfg = lamhaModSettings();
+  const searched = cleanText(ticket.target || '', 120);
+  const reason = ticket.complaintType || ticket.category || 'شكوى';
+  const inv = { at: Date.now(), searched, reason, targetHandle: '', targetName: '',
+    evidence: [], complaintsAgainst: 0, action: 'none', days: 0, permanent: false, outcome: '' };
+  ticket.investigation = inv;
+  if (!LAMHA_COMPLAINT_BANNABLE.includes(reason)) {
+    inv.action = 'no-ban-technical';
+    inv.outcome = 'شكوى تقنية، ما فيها شخص ينحظر؛ وصلت للإدارة للمراجعة والتحسين.';
+    return inv;
+  }
+  const target = lamhaFindComplaintTarget(ticket);
+  if (!target) {
+    inv.action = 'not-found';
+    inv.outcome = 'إدارة لمحة بحثت عن «' + (searched || 'الاسم في الشكوى') + '» وما لقت حسابًا بهذا الاسم، فما انحظر أحد. اكتب معرّف الشخص بالضبط مثل @name في شكوى جديدة وبنحظره تلقائيًا.';
+    ticket.status = 'needs_info';
+    if (!ticket.reply) ticket.reply = inv.outcome;
+    ticket.updatedAt = Date.now();
+    lamhaModLog({ handle: '', name: ticket.name || '', source: 'complaint', cats: [], label: 'شكوى: بحث عن الشخص',
+      score: 0, excerpt: cleanText((searched + ' — ' + ticket.message), 200), action: 'complaint-not-found',
+      days: 0, permanent: false, strikes: 0, ticketId: ticket.id });
+    return inv;
+  }
+  inv.targetHandle = target.handle; inv.targetName = target.name || '';
+  inv.evidence = lamhaComplaintEvidence(target);
+  inv.complaintsAgainst = lamha.supportTickets.filter(t => t.kind === 'complaint' && t.id !== ticket.id &&
+    t.investigation && t.investigation.targetHandle === target.handle).length + 1;
+  const already = lamhaBanned(target);
+  if (!cfg.enabled || !cfg.autoBan) {
+    inv.action = 'pending-admin';
+    inv.outcome = 'إدارة لمحة بحثت ولقت ' + target.name + ' @' + target.handle + ' وشافت السبب (' + reason +
+      '), والحظر التلقائي مقفل من إعدادات الإدارة، فالشكوى عند محمد في تطبيق الإدارة يقرر فيها.';
+    ticket.status = 'reviewing';
+    if (!ticket.reply) ticket.reply = inv.outcome;
+    ticket.updatedAt = Date.now();
+    lamhaModLog({ handle: target.handle, name: target.name, source: 'complaint', cats: [], label: reason,
+      score: 0, excerpt: cleanText(ticket.message, 200), action: 'complaint-investigated',
+      days: 0, permanent: false, strikes: (target.moderation || {}).strikes || 0, ticketId: ticket.id });
+    return inv;
+  }
+  const m = lamhaModState(target);
+  const severe = LAMHA_COMPLAINT_SEVERE.includes(reason) || inv.evidence.some(e => e.score >= 90);
+  m.strikes += 1;
+  if (severe) m.severeStrikes += 1;
+  let days = 1, permanent = false;
+  if (severe && m.severeStrikes >= 3) permanent = true;
+  else if (severe && m.severeStrikes === 2) days = 30;
+  else if (severe) days = 7;
+  else if (m.strikes >= 3) days = 30;
+  else if (m.strikes === 2) days = 7;
+  const evText = inv.evidence.length
+    ? ' والدليل من محتواه: ' + inv.evidence[0].label + ' «' + inv.evidence[0].excerpt + '»' : '';
+  lamhaApplyBan(target, 'شكوى: ' + reason + evText, days, permanent, 'complaint');
+  inv.action = permanent ? 'permanent-ban' : 'auto-ban';
+  inv.days = permanent ? 0 : days; inv.permanent = permanent;
+  inv.outcome = 'إدارة لمحة بحثت عن الاسم ولقت ' + target.name + ' @' + target.handle +
+    '، وشافت السبب (' + reason + ')' + evText + '، فانحظر تلقائيًا ' +
+    (permanent ? 'حظرًا دائمًا' : ('لمدة ' + days + (days === 1 ? ' يوم' : ' أيام'))) +
+    (already ? ' (وكان محظورًا أصلًا فتجدد الحظر)' : '') +
+    '. الاعتراض من الدعم والمساعدة، ومحمد يقدر يفك الحظر من تطبيق الإدارة.';
+  ticket.status = 'fixed';
+  if (!ticket.reply) ticket.reply = inv.outcome;
+  ticket.updatedAt = Date.now();
+  lamhaModLog({ handle: target.handle, name: target.name, source: 'complaint',
+    cats: [...new Set(inv.evidence.map(e => e.label))], label: 'شكوى: ' + reason,
+    score: inv.evidence.length ? inv.evidence[0].score : 0,
+    excerpt: cleanText(ticket.message, 200), action: inv.action,
+    days: inv.days, permanent, strikes: m.strikes, ticketId: ticket.id });
+  return inv;
+}
+function lamhaInvestigatePendingComplaints() {
+  let changed = false;
+  for (const t of lamha.supportTickets)
+    if (t.kind === 'complaint' && !t.investigation) { lamhaInvestigateComplaint(t); changed = true; }
+  if (changed) saveLamha();
+  return changed;
+}
+
+
+/* Mohammed: "تطبيق الادارة يكون دكا اصطناعي ولي هو انت" +
+   "اربط نفسك فيه" + "نعم". The admin app gets an AI assistant linked
+   to Mohammed's assistant. HONEST LIMITS, said in the app itself:
+   this is a smart on-server Arabic assistant (free server, no paid
+   cloud model), NOT Muse the cloud assistant himself, and the free
+   server cannot wake Muse by itself the moment a question is asked.
+   What it really does: answers from live Lamha data (banned, why,
+   complaints and their investigations, accounts, log, stats),
+   searches for a person by name/@handle, and executes Mohammed's
+   orders (ban / unban) with a log entry. A question it cannot answer
+   can be sent in one tap to Mohammed's assistant queue (the support
+   queue Muse reads); Muse's reply appears back in the admin app,
+   and copying the question into Mohammed's chat reaches Muse now. */
+function lamhaAssistantAnswer(question) {
+  const q = cleanText(question || '', 500);
+  const nq = lamhaModNormalize(q);
+  const users = Object.values(lamha.users);
+  const banned = users.filter(u => lamhaBanned(u));
+  const complaints = lamha.supportTickets.filter(t => t.kind === 'complaint')
+    .sort((a, b) => b.at - a.at);
+  const findPerson = () => lamhaFindComplaintTarget({ target: q, message: q, handle: '' });
+  const personLine = u => u.name + ' @' + u.handle + (lamhaBanned(u)
+    ? ' — محظور' + ((u.moderation || {}).permanent ? ' دائمًا' : ' حتى ' +
+      new Date((u.moderation || {}).bannedUntil).toISOString().slice(0, 10)) +
+      ((u.moderation || {}).reason ? ' بسبب: ' + u.moderation.reason : '')
+    : ' — نشط، مخالفاته ' + ((u.moderation || {}).strikes || 0));
+  if (!q) return { answer: 'اسألني عن المحظورين أو الشكاوى أو ابحث عن شخص أو اطلب حظره أو فك حظره.' };
+  if (/(فك|الغي|شيل).*(حظر|الحظر)/.test(nq)) {
+    const u = findPerson();
+    if (!u) return { answer: 'ما لقيت الشخص. اكتب اسمه أو معرّفه بالضبط مثل: فك حظر @name' };
+    const m = lamhaModState(u); m.permanent = false; m.bannedUntil = 0; m.reason = '';
+    m.history.push({ at: Date.now(), action: 'unban', reason: 'أمر مساعد الإدارة من محمد', source: 'admin-assistant' });
+    lamhaModLog({ handle: u.handle, name: u.name, source: 'admin-assistant', cats: [], label: 'فك حظر بأمر محمد',
+      score: 0, excerpt: q, action: 'unban', days: 0, permanent: false, strikes: m.strikes });
+    saveLamha();
+    return { answer: 'فكيت حظر ' + u.name + ' @' + u.handle + ' ✓ يقدر يدخل لمحة من جديد.', action: 'unban', handle: u.handle };
+  }
+  if (/(احظر|حظر|امنع)/.test(nq) && !/(من|مين|ليش|لماذا|سبب)/.test(nq.split('حظر')[0] || '')) {
+    const u = findPerson();
+    if (!u) return { answer: 'ما لقيت الشخص. اكتب اسمه أو معرّفه بالضبط مثل: احظر @name أسبوع' };
+    const permanent = /(دائم|دايم|نهائي|للابد)/.test(nq);
+    const days = permanent ? 0 : (/شهر/.test(nq) ? 30 : /يوم/.test(nq) ? 1 : 7);
+    const m = lamhaModState(u); m.strikes += 1;
+    lamhaApplyBan(u, 'حظر بأمر محمد من مساعد الإدارة', days, permanent, 'admin-assistant');
+    lamhaModLog({ handle: u.handle, name: u.name, source: 'admin-assistant', cats: [], label: 'حظر بأمر محمد',
+      score: 0, excerpt: q, action: permanent ? 'permanent-ban' : 'manual-ban',
+      days, permanent, strikes: m.strikes });
+    saveLamha();
+    return { answer: 'حظرت ' + u.name + ' @' + u.handle + ' ' +
+      (permanent ? 'حظرًا دائمًا' : 'لمدة ' + days + (days === 1 ? ' يوم' : ' أيام')) +
+      ' ✓ انقطعت جلساته وانتهى بثه وتنخفى منشوراته.', action: 'ban', handle: u.handle, days, permanent };
+  }
+  if (/(ليش|لماذا|سبب).*(انحظر|محظور|حظر)/.test(nq) || /(انحظر|محظور).*(ليش|لماذا|سبب)/.test(nq)) {
+    const u = findPerson();
+    if (!u) return { answer: 'اكتب اسم الشخص أو معرّفه وأقولك سبب حظره، مثل: ليش انحظر @name' };
+    if (!lamhaBanned(u)) return { answer: personLine(u) + '. ما هو محظور الآن.' };
+    const hist = ((u.moderation || {}).history || []).slice(-3)
+      .map(h => h.action + (h.reason ? ': ' + h.reason : '')).join(' · ');
+    return { answer: personLine(u) + (hist ? '\nآخر سجله: ' + hist : '') };
+  }
+  if (/(محظور|المحظورين|انحظر)/.test(nq))
+    return { answer: banned.length
+      ? 'المحظورون الآن (' + banned.length + '):\n' + banned.map(personLine).join('\n')
+      : 'المحظورون: ما في أحد محظور الآن ✓' };
+  if (/(شكو|شكاو|بلاغ)/.test(nq)) {
+    if (!complaints.length) return { answer: 'ما وصلت شكاوى بعد. أي شكوى توصل من تطبيق الشكاوى أبحث عن الشخص وأشوف السبب وأحظره تلقائيًا.' };
+    return { answer: 'آخر الشكاوى (' + complaints.length + '):\n' + complaints.slice(0, 5).map(t => {
+      const inv = t.investigation || {};
+      return '• ' + (t.complaintType || 'شكوى') + ' ضد ' + (inv.targetName ? inv.targetName + ' @' + inv.targetHandle : (t.target || '؟')) +
+        ' — ' + (inv.outcome || 'قيد التحقيق');
+    }).join('\n') };
+  }
+  if (/(ابحث|دور|من هو|مين|حساب)/.test(nq)) {
+    const u = findPerson();
+    if (!u) return { answer: 'بحثت وما لقيت حسابًا بهذا الاسم. جرّب المعرّف بالضبط مثل @name.' };
+    const posts = lamha.posts.filter(x => x.handle === u.handle).length;
+    const against = complaints.filter(t => t.investigation && t.investigation.targetHandle === u.handle).length;
+    return { answer: 'لقيته: ' + personLine(u) + '\nمنشوراته: ' + posts + ' · شكاوى ضده: ' + against +
+      (u.bio ? '\nنبذته: ' + u.bio : '') };
+  }
+  if (/(حاله|احصائ|كم|عدد|سجل|حدث|صار)/.test(nq))
+    return { answer: 'حالة لمحة الآن: ' + users.length + ' حساب، ' + lamha.posts.length + ' منشور، ' +
+      banned.length + ' محظور، ' + complaints.length + ' شكوى، ' + lamha.moderationLog.length +
+      ' إجراء رقابة. الرقابة ' + (lamhaModSettings().enabled ? 'شغالة' : 'مقفلة') +
+      ' والحظر التلقائي ' + (lamhaModSettings().autoBan ? 'شغال' : 'مقفل') + '.' };
+  if (/(سلام|مرحبا|هلا|اهلا)/.test(nq))
+    return { answer: 'هلا محمد 👋 أنا مساعد إدارة لمحة. اسألني: من المحظور؟ وش آخر الشكاوى؟ ابحث عن شخص، أو اطلب: احظر @name / فك حظر @name.' };
+  return { answer: 'ما عرفت أجاوب على هذا من بيانات لمحة. أقدر أبحث عن شخص، وأقولك المحظورين وسبب حظرهم، وآخر الشكاوى، وأحظر وأفك الحظر بأمرك. وإذا تبغى مساعد محمد نفسه، اضغط «أرسلها لمساعد محمد» وبيرّد عليك هنا.',
+    unknown: true };
+}
+
 function saveLamha() {
   fs.mkdirSync(path.dirname(LAMHA_FILE), { recursive: true });
   const tmp = LAMHA_FILE + '.tmp';
@@ -837,6 +1098,7 @@ function lamhaPublicUser(u, me) {
     followingList: u.following || [],
     friends: (u.following || []).length, friendsList: u.following || [],
     followers: Object.values(lamha.users).filter(x => (x.following || []).includes(u.handle)).length,
+    followersList: Object.values(lamha.users).filter(x => (x.following || []).includes(u.handle)).map(x => x.handle),
     likes: mine.reduce((n, p) => n + (p.likes || []).length, 0),
     posts: mine.length, pinned: u.pinned || [],
     isMe: !!(me && me.handle === u.handle),
@@ -1298,9 +1560,13 @@ async function handleLamha(req, res, pathname) {
       status: 'received', reply: '', assignee: 'مساعد محمد', at: now, updatedAt: now };
     lamha.supportTickets.push(ticket);
     if (lamha.supportTickets.length > 500) lamha.supportTickets = lamha.supportTickets.slice(-500);
+    /* Complaints app linked to the admin program: investigate at once —
+       search the named person, see the reason, auto-ban (see above). */
+    const investigation = kind === 'complaint' ? lamhaInvestigateComplaint(ticket) : null;
     saveLamha();
     return sendJson(res, 201, { ok: true, ticket: lamhaPublicTicket(ticket, false),
-      note: 'وصل بلاغك لقائمة دعم لمحة عند مساعد محمد. الرد وحالة التحسين يظهران هنا في مركز المساعدة.' });
+      note: investigation ? investigation.outcome
+        : 'وصل بلاغك لقائمة دعم لمحة عند مساعد محمد. الرد وحالة التحسين يظهران هنا في مركز المساعدة.' });
   }
   if (pathname === '/api/lamha/support/mine' && req.method === 'GET') {
     if (!me) return sendJson(res, 401, { ok: false, error: 'سجّل دخولك عشان تشوف بلاغاتك وردود الدعم' });
@@ -1336,6 +1602,7 @@ async function handleLamha(req, res, pathname) {
       return sendJson(res, 503, { ok: false, code: 'SUPPORT_ADMIN_NOT_CONFIGURED',
         error: 'قائمة الدعم موجودة، بس مفتاح قراءتها لسا ما انحط في إعدادات الخادم' });
     if (!lamhaSupportAdmin(req)) return sendJson(res, 401, { ok: false, error: 'مفتاح الدعم خطأ' });
+    lamhaInvestigatePendingComplaints();
     const tickets = lamha.supportTickets.slice().sort((a, b) => b.at - a.at)
       .slice(0, 200).map(t => lamhaPublicTicket(t, true));
     return sendJson(res, 200, { ok: true, tickets });
@@ -1390,7 +1657,10 @@ async function handleLamha(req, res, pathname) {
       return sendJson(res, 503, { ok: false, code: 'SUPPORT_ADMIN_NOT_CONFIGURED',
         error: 'لوحة الإدارة لسا ما انربطت بجوال' });
     if (!lamhaModerationAdmin(req)) return sendJson(res, 401, { ok: false, error: 'هذا الجوال مو مربوط بلوحة الإدارة' });
+    lamhaInvestigatePendingComplaints();
     const users = Object.values(lamha.users);
+    const complaints = lamha.supportTickets.filter(t => t.kind === 'complaint')
+      .sort((a, b) => b.at - a.at).slice(0, 100).map(t => lamhaPublicTicket(t, true));
     const banned = users.filter(u => lamhaBanned(u)).map(u => ({
       handle: u.handle, name: u.name, avatar: u.avatar || '', ...lamhaBanInfo(u) }));
     const posts = lamha.posts.slice().sort((a, b) => b.at - a.at).slice(0, 60).map(post => ({
@@ -1401,12 +1671,43 @@ async function handleLamha(req, res, pathname) {
         banned: banned.length, actions: lamha.moderationLog.length,
         autoBans: lamha.moderationLog.filter(x => String(x.action).includes('ban')).length,
         hiddenPosts: lamha.posts.filter(x => x.moderationHidden).length,
-        reportedPosts: lamha.posts.filter(x => (x.reports || []).length).length },
+        reportedPosts: lamha.posts.filter(x => (x.reports || []).length).length,
+        complaints: complaints.length,
+        complaintAutoBans: complaints.filter(t => t.investigation &&
+          String(t.investigation.action).includes('ban')).length },
       log: lamha.moderationLog.slice().sort((a, b) => b.at - a.at).slice(0, 100),
-      banned, posts, lives: lamhaLiveList(),
+      banned, posts, lives: lamhaLiveList(), complaints,
+      assistantQuestions: lamha.supportTickets
+        .filter(t => t.diagnostics && t.diagnostics.page === 'admin-assistant')
+        .sort((x, y) => y.at - x.at).slice(0, 20).map(t => lamhaPublicTicket(t, true)),
       accounts: users.map(u => ({ handle: u.handle, name: u.name, avatar: u.avatar || '',
         posts: lamha.posts.filter(x => x.handle === u.handle).length, ...lamhaBanInfo(u) }))
         .sort((a, b) => (b.banned - a.banned) || (b.strikes - a.strikes)).slice(0, 100) });
+  }
+  if (pathname === '/api/lamha/moderation/assistant' && req.method === 'POST') {
+    if (!lamhaModerationAdminReady())
+      return sendJson(res, 503, { ok: false, code: 'SUPPORT_ADMIN_NOT_CONFIGURED',
+        error: 'لوحة الإدارة لسا ما انربطت بجوال' });
+    if (!lamhaModerationAdmin(req)) return sendJson(res, 401, { ok: false, error: 'هذا الجوال مو مربوط بلوحة الإدارة' });
+    let body; try { body = await readJsonBody(req, 8192); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
+    const question = cleanText(body.question || '', 500);
+    if (question.length < 2) return sendJson(res, 400, { ok: false, error: 'اكتب سؤالك لمساعد الإدارة' });
+    if (body.askAssistant) {
+      const now = Date.now();
+      const ticket = { id: 'LH-' + crypto.randomBytes(4).toString('hex').toUpperCase(),
+        handle: '', name: 'محمد (تطبيق الإدارة)', kind: 'support', category: 'مشكلة ثانية',
+        complaintType: '', target: '', priority: '', desiredAction: '',
+        message: '[من تطبيق الإدارة — سؤال لمساعد محمد] ' + question, steps: '',
+        diagnostics: { page: 'admin-assistant' }, status: 'received', reply: '',
+        assignee: 'مساعد محمد', at: now, updatedAt: now };
+      lamha.supportTickets.push(ticket);
+      if (lamha.supportTickets.length > 500) lamha.supportTickets = lamha.supportTickets.slice(-500);
+      saveLamha();
+      return sendJson(res, 201, { ok: true, ticket: lamhaPublicTicket(ticket, true),
+        answer: 'أرسلت سؤالك لمساعد محمد برقم ' + ticket.id + ' ✓ بصراحة: الخادم المجاني ما يقدر يناديه وحده لحظة السؤال، فردّه بيظهر هنا أول ما يقرأ قائمته. ولو نسخت سؤالك في محادثتك معه بيصله الآن.' });
+    }
+    lamhaInvestigatePendingComplaints();
+    return sendJson(res, 200, { ok: true, ...lamhaAssistantAnswer(question) });
   }
   if (pathname === '/api/lamha/moderation/admin/action' && req.method === 'POST') {
     if (!lamhaModerationAdminReady())
@@ -1983,7 +2284,10 @@ async function handleLamha(req, res, pathname) {
     if (lamhaBlocked(me.handle, target.handle)) return sendJson(res, 403, { ok: false, error: 'في حظر بينك وبين هذا الحساب' });
     me.following = me.following || [];
     const i = me.following.indexOf(target.handle);
-    if (i >= 0) me.following.splice(i, 1); else me.following.push(target.handle);
+    /* ensure:true = idempotent restore of a follow saved on the phone
+       after the free server wiped it; never toggles it off. */
+    if (body.ensure === true) { if (i < 0) me.following.push(target.handle); }
+    else if (i >= 0) me.following.splice(i, 1); else me.following.push(target.handle);
     saveLamha();
     const isFriend = me.following.includes(target.handle);
     return sendJson(res, 200, { ok: true, following: me.following, friends: me.following,
@@ -2015,7 +2319,7 @@ const server = http.createServer(async (req, res) => {
     });
   } else if (pathname === '/health') {
     sendJson(res, 200, { ok: true, version: 'online-3', players: players.size,
-      accounts: Object.keys(accounts).length, lamhaUsers: Object.keys(lamha.users).length, lamhaPosts: lamha.posts.filter(p => !p.deletedAt).length, lamhaLives: lamhaLiveList().length, lamhaMessages: true, lamhaMessageImages: true, lamhaMessageAudio: true, lamhaChatBar: true, lamhaLivePhotoUI: true, lamhaLiveGuests: true, lamhaLiveGuestGrid: true, lamhaVideoViews: true, lamhaFollowFriend: true, lamhaSettingsVideo: true, lamhaRecentlyDeleted: true, lamhaContentPrefs: true, lamhaMutedAccounts: true, lamhaAnalyticsTabs: true, lamhaSecurityCheck: true, lamhaGlobal: true, lamhaReposts: true, lamhaAccountSwitchLimit: 3, lamhaUniqueEmail: true, lamhaPostGridCover: true, lamhaFeedDisplayName: true, lamhaProfileNoCountryLanguage: true, lamhaSupport: true, lamhaComplaints: true, lamhaComplaintsApp: true, lamhaComplaintsAppButtonRemoved: true, lamhaComplaintAutoInbox: true, lamhaComplaintDirect: true, lamhaComplaintDirectNotify: true, lamhaSupportOwnerClaimed: !!lamha.supportOwnerHash, lamhaAccountsNeverVanish: true, lamhaModerationAI: true, lamhaAdminApp: true, lamhaAdminDirect: true, lamhaAdminOwnerClaimed: !!lamha.adminOwnerHash, lamhaAutoBan: lamhaModSettings().autoBan, lamhaModerationEnabled: lamhaModSettings().enabled, lamhaBannedUsers: Object.values(lamha.users).filter(u => lamhaBanned(u)).length, lamhaModerationActions: lamha.moderationLog.length, lamhaSupportAdminConfigured: lamhaSupportAdminConfigured(), lamhaSupportTickets: lamha.supportTickets.length, lamhaGoogle: true, lamhaGoogleConfigured: lamhaGoogleConfigured(), lamhaVideoMaxBytes: LAMHA_VIDEO_MAX_BYTES, lamhaMediaBudgetBytes: LAMHA_MEDIA_BUDGET_BYTES, factionLeaders: factionLeaders(),
+      accounts: Object.keys(accounts).length, lamhaUsers: Object.keys(lamha.users).length, lamhaPosts: lamha.posts.filter(p => !p.deletedAt).length, lamhaLives: lamhaLiveList().length, lamhaMessages: true, lamhaMessageImages: true, lamhaMessageAudio: true, lamhaChatBar: true, lamhaLivePhotoUI: true, lamhaLiveGuests: true, lamhaLiveGuestGrid: true, lamhaLiveFullScreen: true, lamhaVideoViews: true, lamhaFollowFriend: true, lamhaFollowersSaved: true, lamhaSettingsVideo: true, lamhaRecentlyDeleted: true, lamhaContentPrefs: true, lamhaMutedAccounts: true, lamhaAnalyticsTabs: true, lamhaSecurityCheck: true, lamhaGlobal: true, lamhaReposts: true, lamhaAccountSwitchLimit: 3, lamhaUniqueEmail: true, lamhaPostGridCover: true, lamhaFeedDisplayName: true, lamhaProfileNoCountryLanguage: true, lamhaSupport: true, lamhaComplaints: true, lamhaComplaintsApp: true, lamhaComplaintsAppButtonRemoved: true, lamhaComplaintAutoInbox: true, lamhaComplaintDirect: true, lamhaComplaintDirectNotify: true, lamhaComplaintAdminLink: true, lamhaComplaintAutoBan: lamhaModSettings().autoBan, lamhaAdminAssistant: true, lamhaAssistantLinked: true, lamhaSupportOwnerClaimed: !!lamha.supportOwnerHash, lamhaAccountsNeverVanish: true, lamhaModerationAI: true, lamhaAdminApp: true, lamhaAdminDirect: true, lamhaAdminOwnerClaimed: !!lamha.adminOwnerHash, lamhaAutoBan: lamhaModSettings().autoBan, lamhaModerationEnabled: lamhaModSettings().enabled, lamhaBannedUsers: Object.values(lamha.users).filter(u => lamhaBanned(u)).length, lamhaModerationActions: lamha.moderationLog.length, lamhaSupportAdminConfigured: lamhaSupportAdminConfigured(), lamhaSupportTickets: lamha.supportTickets.length, lamhaGoogle: true, lamhaGoogleConfigured: lamhaGoogleConfigured(), lamhaVideoMaxBytes: LAMHA_VIDEO_MAX_BYTES, lamhaMediaBudgetBytes: LAMHA_MEDIA_BUDGET_BYTES, factionLeaders: factionLeaders(),
       uptimeSec: Math.floor((Date.now() - SERVER_STARTED_AT) / 1000),
       memoryMB: Math.round(process.memoryUsage().rss / 1048576) });
   } else { res.writeHead(404); res.end('not found'); }

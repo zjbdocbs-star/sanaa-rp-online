@@ -252,7 +252,7 @@ label{font-size:13px;color:var(--mut);font-weight:800}
 .shareAccts{display:flex;gap:14px;overflow-x:auto;padding:8px 2px;scrollbar-width:none}
 .shareAccts button{flex:0 0 auto;width:64px;text-align:center;font-size:11.5px;font-weight:800}
 .shareAccts .avatar{width:56px;height:56px;margin:0 auto 5px;font-size:22px;overflow:hidden}
-#editorVideo,#liveVideo{width:100%;max-height:46vh;background:#000;border-radius:14px;object-fit:contain}
+#editorVideo{width:100%;max-height:46vh;background:#000;border-radius:14px;object-fit:contain}
 .chipRow{display:flex;gap:8px;overflow-x:auto;padding:8px 0;scrollbar-width:none}
 .chipRow button{flex:0 0 auto;padding:8px 14px;border-radius:99px;background:#18222a;font-weight:900}
 .chipRow button.on{background:var(--teal);color:#03211c}
@@ -347,12 +347,11 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
 .liveStage{position:relative;background:#000;min-height:52vh}
 .liveStage video{width:100%;height:52vh;object-fit:cover;display:block;background:#000}
 .liveStage video.mirror{transform:scaleX(-1)}
-#liveRoom .liveStage video{height:56vh}
 /* Mohammed 2026-12-30: live exactly like his photo/video, Lamha identity:
    full-screen camera, welcome+guidelines overlay, host chip, notifying
    line, bottom icon toolbar; setup screen with the video's icon grid */
 #liveHome .liveStage{height:100dvh;min-height:100dvh}
-#liveHome .liveStage video{height:100dvh}
+#liveHome .liveStage video{position:absolute;inset:0;width:100%;height:100%;max-height:none;border-radius:0;object-fit:cover}
 .liveSetupBottom{position:absolute;right:0;left:0;bottom:0;z-index:4;padding:0 14px calc(10px + var(--safeB));background:linear-gradient(transparent,#000c 30%)}
 .liveIconGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:12px}
 .liveIconGrid button{color:#fff;font-size:12px;font-weight:900;text-shadow:0 1px 8px #000;padding:6px 1px}
@@ -368,9 +367,12 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
 .liveModes button{color:#fffc;padding:4px 2px}.liveModes button.on{color:#fff;border-bottom:3px solid #00c2a8}
 .liveTabs{display:flex;justify-content:center;gap:34px;background:#000;color:#fffc;font-weight:1000;font-size:16px;padding:12px 0 calc(10px + var(--safeB))}
 .liveTabs button{color:#fffc}.liveTabs button.on{color:#fff}
-#liveRoom{position:relative;height:100dvh;background:#000;overflow:hidden}
+/* Mohammed 2026-12-30 «انا قلت الشاشة كامل» / «اش انص» / «شوف وركز»:
+   live video fills the WHOLE screen edge to edge, chat/host/icons float
+   over it; no half-screen video, no solid black lower half. */
+#liveRoom{position:absolute;inset:0;height:100%;background:#000;overflow:hidden}
 #liveRoom .liveStage{position:absolute;inset:0;min-height:0}
-#liveRoom .liveStage video{width:100%;height:100%;object-fit:cover}
+#liveRoom .liveStage video#liveVideo{position:absolute;inset:0;width:100%;height:100%;max-height:none;border-radius:0;object-fit:cover;display:block;background:#000}
 .liveShade{position:absolute;right:0;left:0;bottom:0;height:52%;background:linear-gradient(transparent,#000b);z-index:2;pointer-events:none}
 #liveGuests{position:absolute;top:calc(58px + var(--safeT));right:8px;left:8px;z-index:5;display:none}
 #liveGuests.grid{display:block}
@@ -407,7 +409,7 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
 #liveRoom .commentRow input{flex:1;background:#0009;border:1px solid #fff4;border-radius:99px;color:#fff;padding:11px 16px;font-size:15px;min-width:0}
 #liveRoom .commentRow input::placeholder{color:#fffc}
 #liveChatSend{background:#00c2a8;color:#fff;font-weight:1000;border-radius:99px;padding:0 20px}
-.liveBar{display:flex;align-items:center;gap:14px;background:#000;padding:10px 16px calc(12px + var(--safeB))}
+.liveBar{display:flex;align-items:center;gap:14px;background:transparent;padding:10px 16px calc(12px + var(--safeB))}
 .liveBar .sp{flex:1}
 .liveBar button{width:46px;height:46px;border-radius:50%;background:#23262b;display:grid;place-items:center;position:relative;flex:0 0 auto}
 .liveBar button svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -1681,9 +1683,44 @@ store.set("following",[...following]);store.set("comments",myComments);
    as soon as he follows anyone (>=1), so the follow never showed.
    One helper syncs list, counts and posts; a followed person is his
    friend everywhere immediately. */
+/* Mohammed: "ليش المتابعين يختفون ليش ما ينحفضو" — the free server's
+   disk is ephemeral: a redeploy wipes accounts AND following lists, and
+   loadFeed then overwrote the phone's saved list with the server's empty
+   one, so أتابع/أصدقاء/متابعون all fell to 0. Now the follow vault lives
+   on the phone per account: saved following is merged back (never
+   overwritten by an empty server list) and re-sent to the server with
+   ensure:true so it is real again for everyone; saved followers stay
+   shown and return for real when those people reopen Lamha (their own
+   vault restores their follow of him). Unfollowing still removes. */
+let followRestoredFor="";
+function followVault(){return store.get("followVault",{})||{}}
+function saveFollowVault(followingList,followersList){
+  if(!serverMe||!serverMe.handle)return;
+  const v=followVault();const cur=v[serverMe.handle]||{following:[],followers:[]};
+  if(Array.isArray(followingList))cur.following=[...new Set(followingList)];
+  if(Array.isArray(followersList))cur.followers=[...new Set([...(cur.followers||[]),...followersList])];
+  v[serverMe.handle]=cur;store.set("followVault",v);
+}
+function savedFollowersCount(){
+  if(!serverMe)return 0;const v=followVault()[serverMe.handle];
+  return v&&Array.isArray(v.followers)?v.followers.length:0;
+}
 function setFollowing(list){
   following=new Set(Array.isArray(list)?list:[]);
+  if(serverMe&&serverMe.handle&&followRestoredFor!==serverMe.handle){
+    followRestoredFor=serverMe.handle;
+    const v=followVault()[serverMe.handle];
+    const saved=(v&&Array.isArray(v.following))?v.following:[];
+    const legacy=v?[]:(store.get("following",[])||[]); // pre-vault list, first account only
+    const missing=[...new Set([...saved,...legacy])].filter(x=>x&&x!==serverMe.handle&&!following.has(x));
+    missing.forEach(x=>following.add(x));
+    if(missing.length&&token){
+      missing.forEach(x=>api("/api/lamha/follow",{method:"POST",body:JSON.stringify({handle:x,ensure:true})}).catch(()=>{}));
+      setTimeout(()=>toast("رجّعنا متابعاتك المحفوظة على جوالك ✓ ما اختفت"),800);
+    }
+  }
   store.set("following",[...following]);
+  saveFollowVault([...following],serverMe?serverMe.followersList:null);
   if(serverMe){serverMe.following=following.size;serverMe.followingList=[...following];
     serverMe.friends=following.size;serverMe.friendsList=[...following];
     store.set("serverMe",serverMe)}
@@ -2250,7 +2287,7 @@ function renderProfile(){
   $("#myAvatar").innerHTML=(u&&u.avatar)||(isMine&&myAvatarSrc())?`<img src="${(u&&u.avatar)||myAvatarSrc()}" alt="">`:esc(((u&&u.name)||"ز")[0]);
   $("#stFollowing").textContent=fmt(isMine?following.size:(u?(u.following||0):0));
   $("#stFriends").textContent=fmt(isMine?following.size:(u?((u.friends!=null?u.friends:u.following)||0):0));
-  $("#stFollowers").textContent=fmt(u?(u.followers||0):0);
+  $("#stFollowers").textContent=fmt(u?Math.max(u.followers||0,isMine?savedFollowersCount():0):0);
   $("#stLikes").textContent=fmt(u?(u.likes||0):0);
   const bio=$("#myBio");
   if(u&&u.bio){bio.textContent=u.bio;bio.classList.remove("emptyBio")}
@@ -3316,6 +3353,7 @@ async function openSupport(){
     ${t.target?`<small style="color:var(--mut)">الشكوى ضد: ${esc(t.target)}</small><br>`:""}
     <span>${esc(t.message)}</span><br>
     <small style="color:var(--mut)">${esc(supportStatusLabel(t.status))}</small>
+    ${t.investigation?`<div style="background:#ff5a5a22;border-radius:10px;padding:10px;margin-top:8px"><b>🛡 تحقيق الإدارة التلقائي:</b><br>${esc(t.investigation.outcome||"")}</div>`:""}
     ${t.reply?`<div style="background:#00c2a822;border-radius:10px;padding:10px;margin-top:8px"><b>رد مساعد محمد:</b><br>${esc(t.reply)}</div>`:""}
     <div class="chipRow"><button data-support-share="${esc(t.id||"")}">📋 انسخ البلاغ لي في المحادثة</button></div></div>`;
   subOpen("🛟 الدعم والمساعدة",`
@@ -3398,6 +3436,7 @@ function openAdminAI(){
   subOpen("🛡 إدارة لمحة — رقابة ذكية",`
     <p style="line-height:1.9">إدارة لمحة مربوطة بهذا التطبيق وتراقب على الخادم: <b>السبّ والإهانة في البث المباشر</b> والتعليقات والرسائل، <b>الفيديو والمنشور غير اللائق</b> من وصفه ووسومه، و<b>انتهاك خصوصية الآخرين</b> مثل نشر رقم جوال أو بيانات خاصة، والتهديد.</p>
     <p style="line-height:1.9">أي مخالفة تنحذف فورًا وينحظر الحساب <b>تلقائيًا</b>: أول مرة يوم، ثم أسبوع، ثم شهر، والمخالفة الخطيرة شهر وتكرارها حظر دائم. منشور يجمع 3 بلاغات ينخفى تلقائيًا بانتظار مراجعة الإدارة.</p>
+    <p style="line-height:1.9">ومربوطة بتطبيق الشكاوى: <b>أي شكوى توصل، الإدارة تبحث عن اسم الشخص وتشوف السبب والدليل من محتواه وتحظره تلقائيًا</b>، وتظهر الشكوى ونتيجة التحقيق في تطبيق الإدارة وتطبيق الشكاوى.</p>
     <p style="line-height:1.9">بصراحة: الخادم المجاني ما يقدر يشوف داخل إطارات البث المباشر (الصورة تنتقل بين الجوالات مباشرة ولا تنحفظ) ولا داخل إطارات الفيديو المرفوع؛ الرقابة تقرأ النصوص والوصف والبلاغات، وتطبيق الإدارة يعرض الفيديوهات والبثوث لمحمد ليحظر أو يحذف بضغطة.</p>
     <button class="primary" id="adminAppOpen">📱 افتح تطبيق إدارة لمحة</button>
     <button class="ghost" id="adminComplaints">📣 برنامج الشكاوى والاعتراض على حظر</button>`);
@@ -3421,11 +3460,11 @@ async function openComplaints(){
     ${t.reply?`<div style="background:#00c2a822;border-radius:10px;padding:10px;margin-top:8px"><b>رد مساعد محمد:</b><br>${esc(t.reply)}</div>`:""}
     <div class="chipRow"><button data-complaint-share="${esc(t.id||"")}">📋 انسخ الشكوى لي في المحادثة</button></div></div>`;
   subOpen("📣 برنامج الشكاوى",`
-    <p style="line-height:1.9">برنامج الشكاوى مربوط بالدعم والمساعدة: شكواك تصل لمساعد محمد برقم شكوى، ويرد عليك هنا ويقوم بتحسين المشكلة، وتقدر تتابع حالتها هنا وفي «الدعم والمساعدة».</p>
+    <p style="line-height:1.9">برنامج الشكاوى مربوط بالدعم والمساعدة وببرنامج الإدارة: شكواك تصل برقم شكوى، و<b>الإدارة تبحث عن اسم الشخص اللي تشتكي عليه وتشوف السبب وتحظره تلقائيًا</b>، وتقدر تتابع حالتها ونتيجة التحقيق هنا وفي «الدعم والمساعدة». اكتب معرّفه بالضبط مثل @name عشان تلقاه الإدارة.</p>
     <p style="color:var(--mut);line-height:1.9">بصراحة: الخادم المجاني ينام بعد نحو 15 دقيقة خمول فأول إرسال قد ينتظر نحو دقيقة، وقرصه مؤقت فقد تُصفَّر الشكاوى على الخادم عند إعادة نشره أو تشغيله — نسختك تبقى على جوالك وتُعاد إرسالها، وزر النسخ يوصلها لمساعد محمد في المحادثة الآن. ما في رد تلقائي وهمي.</p>
     <label>نوع الشكوى</label>
     <select class="field" id="complaintType">${COMPLAINT_TYPES.map(c=>`<option>${c}</option>`).join("")}</select>
-    <label>الشكوى ضد من؟ (@المعرّف أو رابط المنشور، اختياري)</label>
+    <label>الشكوى ضد من؟ (اسم الشخص أو @المعرّف بالضبط — الإدارة تبحث عنه وتحظره تلقائيًا)</label>
     <input class="field" id="complaintTarget" maxlength="200" placeholder="@المعرّف أو رابط…">
     <label>أولوية الشكوى</label>
     <select class="field" id="complaintPriority">${COMPLAINT_PRIORITIES.map(c=>`<option>${c}</option>`).join("")}</select>
@@ -4514,7 +4553,7 @@ $("#liveSetupSettingsBtn").onclick=()=>{$("#liveTopics").scrollIntoView({behavio
   toast("إعدادات البث تحت: الموضوع ومن يقدر يشوف والتعليقات")};
 $("#liveSupportBtn").onclick=()=>toast("الدعم والشكاوى في الإعدادات ← الدعم والمساعدة وبرنامج الشكاوى، وتوصل مساعد محمد");
 $("#liveFansBtn").onclick=()=>{
-  const f=(serverMe&&serverMe.followers)||0;
+  const f=Math.max((serverMe&&serverMe.followers)||0,savedFollowersCount());
   toast(f?("مجتمع معجبينك: "+f+" متابع حقيقي 🤝"):"مجتمع المعجبين يبدأ بأول متابع حقيقي لك 🤝")};
 $("#livePromoBtn").onclick=()=>toast("الترويج المدفوع لسا ما انبنى في لمحة، وبثك يظهر للناس في لمحة بلا فلوس");
 $("#liveModeVoice").onclick=()=>toast("الدردشة الصوتية لسا ما انبنت، البث بالكاميرا شغال الآن");
