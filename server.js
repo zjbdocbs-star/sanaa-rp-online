@@ -2,6 +2,7 @@
 // خادم WebSocket بلا أي مكتبات خارجية (Node.js فقط). الصوت نفسه WebRTC بين
 // المتصفحات؛ الخادم يمرّر إشارات الاتصال فقط بين اللاعبين القريبين.
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -461,11 +462,24 @@ async function handleGameApi(req, res, pathname, url) {
 // real posts on the same free Render service. HONEST LIMITS of the
 // free tier: it sleeps after ~15 min idle (first open waits ~1 min),
 // 512MB RAM, and its disk is EPHEMERAL — accounts/posts can be wiped
-// when Render redeploys/restarts the service. Media is capped
-// (image <=3MB, video <=8MB) and only the newest 200 posts are kept.
+// when Render redeploys/restarts the service. Mohammed asked for the
+// largest video the free server can take: video is STREAMED to an
+// ephemeral file (never buffered/base64 in RAM or lamha.json) and
+// streamed back with HTTP Range, so one video may be 100MiB while
+// total stored Lamha media is pruned to 512MiB. Images stay <=3MiB
+// and only the newest 200 posts are kept. The free Hobby bandwidth
+// allowance is still only ~5GB/month outbound, so a 100MiB video
+// watched in full ~50 times can exhaust the month.
 const LAMHA_FILE = process.env.LAMHA_FILE || path.join(path.dirname(ACCOUNTS_FILE), 'lamha.json');
-let lamha = { users: {}, posts: [] };
+const LAMHA_MEDIA_DIR = process.env.LAMHA_MEDIA_DIR || path.join(path.dirname(LAMHA_FILE), 'lamha-media');
+const LAMHA_VIDEO_MAX_BYTES = 100 * 1024 * 1024;
+const LAMHA_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
+const LAMHA_MEDIA_BUDGET_BYTES = 512 * 1024 * 1024;
+const LAMHA_VIDEO_TYPES = new Set(['video/mp4','video/webm','video/quicktime','video/3gpp','video/x-m4v','video/mpeg']);
+let lamha = { users: {}, posts: [], messages: [] };
 try { const p = JSON.parse(fs.readFileSync(LAMHA_FILE, 'utf8')); if (p && p.users && Array.isArray(p.posts)) lamha = p; } catch (e) {}
+if (!Array.isArray(lamha.messages)) lamha.messages = [];
+lamha.posts = lamha.posts.filter(p => !p.mediaFile || fs.existsSync(path.join(LAMHA_MEDIA_DIR, path.basename(p.mediaFile))));
 const lamhaSessions = new Map(); // sha256(token) -> handleKey
 function saveLamha() {
   fs.mkdirSync(path.dirname(LAMHA_FILE), { recursive: true });
@@ -481,58 +495,762 @@ function lamhaUser(req) {
   const hk = lamhaSessions.get(key);
   return hk ? (lamha.users[hk] || null) : null;
 }
+function lamhaSettings(u) {
+  const d = { private: false, commentsWho: 'all', mentionsWho: 'all', messagesWho: 'all',
+    reuse: true, downloads: true, followingVisible: true, likedVisible: true,
+    notifyLike: true, notifyComment: true, notifyFollow: true, notifyLive: true,
+    dataSaver: false, followingFirst: false };
+  return Object.assign(d, (u && u.settings) || {});
+}
+function lamhaBlocked(a, b) { // handles
+  const ua = lamha.users[usernameKey(a || '')], ub = lamha.users[usernameKey(b || '')];
+  return !!((ua && (ua.blocked || []).includes(b)) || (ub && (ub.blocked || []).includes(a)));
+}
+function lamhaCanSeePost(post, me) {
+  if (me && me.handle === post.handle) return true;
+  if (post.visibility === 'private') return false;
+  if (me && lamhaBlocked(me.handle, post.handle)) return false;
+  const author = lamha.users[usernameKey(post.handle)];
+  if (author && lamhaSettings(author).private) {
+    if (!me) return false;
+    if ((author.closeFriends || []).includes(me.handle)) return true;
+    const mutual = (author.following || []).includes(me.handle) && (me.following || []).includes(author.handle);
+    if (!mutual) return false;
+  }
+  return true;
+}
+function lamhaCleanEdit(e) {
+  if (!e || typeof e !== 'object') return null;
+  const num = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : 0; };
+  const filters = ['none','warm','cool','vivid','mono','sepia','bright'];
+  return { start: num(e.start, 0, 86400), end: num(e.end, 0, 86400),
+    filter: filters.includes(e.filter) ? e.filter : 'none',
+    text: cleanText(e.text || '', 80), mute: !!e.mute,
+    speed: [0.5,0.75,1,1.25,1.5,2].includes(Number(e.speed)) ? Number(e.speed) : 1 };
+}
+const lamhaLives = new Map(); // id -> live room (in-memory only; free server)
+function lamhaLiveList() {
+  const now = Date.now();
+  for (const [id, l] of lamhaLives) if (now - l.lastSeen > 45000) lamhaLives.delete(id);
+  return [...lamhaLives.values()].map(l => ({ id: l.id, host: l.host, name: l.name,
+    avatar: l.avatar || '', title: l.title, topic: l.topic || 'عام',
+    visibility: l.visibility || 'public', commentsOff: !!l.commentsOff,
+    at: l.at, viewers: l.viewers.size }));
+}
+/* Mohammed sent an HTML links-page idea: applied as a Lamha-identity
+   "روابطي" link page on each real profile (no copied code/assets).
+   Only http(s) links, max 10, stored on the account. */
+function lamhaCleanLinks(v) {
+  if (!Array.isArray(v)) return [];
+  const out = [];
+  for (const x of v.slice(0, 10)) {
+    const url = String((x && x.url) || '').trim().slice(0, 300);
+    if (!/^https?:\/\/[^\s]+$/i.test(url)) continue;
+    out.push({ title: cleanText((x && x.title) || url, 40) || url, url });
+  }
+  return out;
+}
+function lamhaCleanWhatsapp(v) {
+  const d = String(v || '').replace(/\D/g, '');
+  return d.length >= 7 && d.length <= 15 ? d : '';
+}
+// Lamha global: at account creation the user picks the country he is in
+// and his language; both are public on the profile/posts/discover.
+const LAMHA_LANGS = ['ar','en','fr','es','tr','ur','hi','id','pt','de','ru','zh','ja','ko','fa','ps','am','sw'];
+function lamhaCleanCountry(v) { const c = String(v || '').trim().toUpperCase(); return (/^[A-Z]{2}$/.test(c) || c === 'OTHER') ? c : ''; }
+function lamhaCleanLanguage(v) { const c = String(v || '').trim().toLowerCase(); return LAMHA_LANGS.includes(c) ? c : ''; }
+function lamhaPublicUser(u, me) {
+  const mine = lamha.posts.filter(p => p.handle === u.handle);
+  return { handle: u.handle, name: u.name, email: me && me.handle === u.handle ? (u.email || '') : undefined, bio: u.bio || '', avatar: u.avatar || '',
+    cover: u.cover || '', links: lamhaCleanLinks(u.links), whatsapp: lamhaCleanWhatsapp(u.whatsapp),
+    country: lamhaCleanCountry(u.country), language: lamhaCleanLanguage(u.language), following: (u.following || []).length,
+    followingList: u.following || [],
+    followers: Object.values(lamha.users).filter(x => (x.following || []).includes(u.handle)).length,
+    likes: mine.reduce((n, p) => n + (p.likes || []).length, 0),
+    posts: mine.length, pinned: u.pinned || [],
+    isMe: !!(me && me.handle === u.handle),
+    private: lamhaSettings(u).private,
+    blockedByMe: !!(me && (me.blocked || []).includes(u.handle)),
+    closeFriendByMe: !!(me && (me.closeFriends || []).includes(u.handle)),
+    googleLinked: me && me.handle === u.handle ? !!u.googleSub : undefined,
+    authProvider: me && me.handle === u.handle ? (u.authProvider || (u.googleSub ? 'google' : 'password')) : undefined,
+    passwordSet: me && me.handle === u.handle ? u.passwordSet !== false : undefined,
+    settings: me && me.handle === u.handle ? lamhaSettings(u) : undefined,
+    blocked: me && me.handle === u.handle ? (u.blocked || []) : undefined,
+    closeFriends: me && me.handle === u.handle ? (u.closeFriends || []) : undefined,
+    followingByMe: !!(me && (me.following || []).includes(u.handle)) };
+}
 function lamhaPublicPost(p, me) {
+  const author = lamha.users[usernameKey(p.handle)] || {};
   return { id: p.id, handle: p.handle, name: p.name, cap: p.cap, tags: p.tags || '',
-    kind: p.kind, media: p.media, at: p.at, likes: (p.likes || []).length,
+    kind: p.kind, media: p.mediaFile ? '/api/lamha/media/' + p.id : p.media, mediaBytes: p.mediaBytes || 0, at: p.at, views: p.views || 0,
+    pinned: (author.pinned || []).includes(p.id), authorAvatar: author.avatar || '',
+    authorCountry: lamhaCleanCountry(author.country), authorLanguage: lamhaCleanLanguage(author.language),
+    likes: (p.likes || []).length,
     likedByMe: !!(me && (p.likes || []).includes(me.handle)),
+    reposts: (p.reposts || []).length,
+    repostedByMe: !!(me && (p.reposts || []).includes(me.handle)),
     followingAuthor: !!(me && (me.following || []).includes(p.handle)),
     mine: !!(me && me.handle === p.handle),
+    edit: p.edit || null, visibility: p.visibility || 'public', location: p.location || '',
+    allowDuet: p.allowDuet !== false, allowStitch: p.allowStitch !== false,
+    commentsOff: !!p.commentsOff, authorPrivate: lamhaSettings(author).private,
+    allowDownloads: lamhaSettings(author).downloads !== false,
     comments: (p.comments || []).map(c => ({ handle: c.handle, name: c.name, text: c.text, at: c.at })) };
 }
+
+/* Mohammed: "قوم با ربط جوجل با تطبيق لمحة" + "علشن اي شخص يقدر
+   يفتح حساب من جوجل". Real Google sign-in for ANY person: OAuth 2.0
+   authorization-code flow with PKCE + state + nonce on this server.
+   The app opens Google in the phone browser and returns through
+   lamha://google-auth with a one-time code (never the session token).
+   A verified Google account creates a Lamha account automatically, or
+   links to the existing Lamha account with the same verified email.
+   HONEST SETUP LIMIT: Google will not issue tokens for an app until
+   Mohammed creates a Web OAuth client in HIS Google Cloud project and
+   puts GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET in Render environment
+   variables (never in chat / never in the APK). Until then the config
+   endpoint says configured:false and the app says so plainly instead
+   of pretending the button works. The free Render disk is ephemeral:
+   a wiped Google account is recreated/linked again on next Google
+   sign-in, but wiped posts/followers do not come back from Google. */
+const lamhaGoogleStates = new Map(); // state -> {verifier,nonce,returnTo,country,language,handle,name,redirectUri,expiresAt}
+const lamhaGoogleExchanges = new Map(); // sha256(one-time code) -> {token,handle,created,expiresAt}
+function lamhaGoogleClientId() { return String(process.env.GOOGLE_CLIENT_ID || '').trim(); }
+function lamhaGoogleClientSecret() { return String(process.env.GOOGLE_CLIENT_SECRET || '').trim(); }
+function lamhaGoogleConfigured() { return !!(lamhaGoogleClientId() && lamhaGoogleClientSecret()); }
+function lamhaGoogleEndpoint(name, fallback) {
+  // Endpoint overrides exist ONLY for the local mock-Google test.
+  if (process.env.LAMHA_GOOGLE_TEST_ENDPOINTS === '1' && process.env[name]) return process.env[name];
+  return fallback;
+}
+function lamhaPublicBase(req) {
+  const envBase = String(process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || '').trim().replace(/\/+$/, '');
+  if (/^https?:\/\/[^/\s]+$/i.test(envBase)) return envBase;
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  const proto = String(req.headers['x-forwarded-proto'] || (req.socket.encrypted ? 'https' : 'http')).split(',')[0].trim();
+  return (proto === 'https' ? 'https' : 'http') + '://' + host;
+}
+function lamhaGoogleRedirectUri(req) {
+  const envUri = String(process.env.GOOGLE_REDIRECT_URI || '').trim();
+  if (/^https?:\/\/[^/\s]+\/api\/lamha\/google\/callback$/i.test(envUri)) return envUri;
+  return lamhaPublicBase(req) + '/api/lamha/google/callback';
+}
+function lamhaRedirect(res, url) {
+  res.writeHead(302, { Location: url, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+  return res.end();
+}
+function lamhaGoogleReturn(state, params) {
+  const q = new URLSearchParams(params).toString();
+  return state && state.returnTo === 'app'
+    ? 'lamha://google-auth?' + q
+    : '/lamha#' + q;
+}
+function lamhaGoogleCleanup() {
+  const now = Date.now();
+  for (const [k, v] of lamhaGoogleStates) if (v.expiresAt < now) lamhaGoogleStates.delete(k);
+  for (const [k, v] of lamhaGoogleExchanges) if (v.expiresAt < now) lamhaGoogleExchanges.delete(k);
+}
+function lamhaRequestJson(urlString, form) {
+  return new Promise((resolve, reject) => {
+    let url; try { url = new URL(urlString); } catch (e) { return reject(e); }
+    const body = form ? new URLSearchParams(form).toString() : '';
+    const lib = url.protocol === 'https:' ? https : http;
+    const req = lib.request(url, {
+      method: form ? 'POST' : 'GET',
+      headers: form ? { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body), Accept: 'application/json' }
+                    : { Accept: 'application/json' },
+      timeout: 15000,
+    }, res => {
+      const chunks = []; let size = 0;
+      res.on('data', c => { size += c.length; if (size > 65536) req.destroy(new Error('google response too large')); else chunks.push(c); });
+      res.on('end', () => {
+        let data = {}; try { data = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch (e) {}
+        if (res.statusCode >= 200 && res.statusCode < 300) resolve(data);
+        else reject(Object.assign(new Error('google http ' + res.statusCode), { status: res.statusCode, data }));
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('google timeout')));
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+function lamhaGoogleUniqueHandle(email, desired) {
+  const clean = v => String(v || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 20);
+  let base = clean(desired) || clean(String(email || '').split('@')[0]) || 'lamha_user';
+  if (base.length < 3) base = (base + '_lamha').slice(0, 20);
+  if (!lamha.users[usernameKey(base)]) return base;
+  for (let i = 2; i < 10000; i++) {
+    const h = (base.slice(0, 16) + '_' + i).slice(0, 24);
+    if (!lamha.users[usernameKey(h)]) return h;
+  }
+  return 'lamha_' + crypto.randomBytes(4).toString('hex');
+}
+async function lamhaGoogleAccount(claims, state) {
+  const sub = String(claims.sub || '').trim();
+  const email = String(claims.email || '').trim().toLowerCase();
+  const verified = claims.email_verified === true || claims.email_verified === 'true';
+  if (!sub || !validEmail(email) || !verified) throw new Error('google email not verified');
+  let user = Object.values(lamha.users).find(u => u.googleSub && u.googleSub === sub) || null;
+  let created = false;
+  if (!user) user = Object.values(lamha.users).find(u => usernameKey(u.email || '') === email) || null;
+  const googleName = cleanText(claims.name || '', 30);
+  const picture = /^https:\/\/[a-z0-9.-]*googleusercontent\.com\//i.test(String(claims.picture || ''))
+    ? String(claims.picture).slice(0, 500) : '';
+  if (!user) {
+    const handle = lamhaGoogleUniqueHandle(email, state && state.handle);
+    user = { handle, name: googleName || cleanText(state && state.name, 30) || handle,
+      email, googleSub: sub, googleEmail: email, authProvider: 'google', passwordSet: false,
+      password: await makePasswordRecord(crypto.randomBytes(32).toString('base64url')),
+      country: lamhaCleanCountry(state && state.country) || 'YE',
+      language: lamhaCleanLanguage(state && state.language) || 'ar',
+      following: [], bio: '', avatar: picture, cover: '', pinned: [],
+      createdAt: new Date().toISOString() };
+    lamha.users[usernameKey(handle)] = user;
+    created = true;
+  } else {
+    user.googleSub = sub; user.googleEmail = email;
+    if (!user.email) user.email = email;
+    if (!user.name && googleName) user.name = googleName;
+    if (!user.avatar && picture) user.avatar = picture;
+    if (user.passwordSet === undefined) user.passwordSet = true;
+    if (!user.authProvider) user.authProvider = user.passwordSet === false ? 'google' : 'password+google';
+    else if (user.authProvider === 'password') user.authProvider = 'password+google';
+  }
+  saveLamha();
+  return { user, created };
+}
+async function handleLamhaGoogle(req, res, pathname) {
+  lamhaGoogleCleanup();
+  const url = new URL(req.url, 'http://localhost');
+  if (pathname === '/api/lamha/google/config' && req.method === 'GET') {
+    return sendJson(res, 200, { ok: true, provider: 'google', configured: lamhaGoogleConfigured(),
+      accountCreation: true, redirectUri: lamhaGoogleRedirectUri(req) });
+  }
+  if (pathname === '/api/lamha/google/start' && req.method === 'GET') {
+    if (!lamhaGoogleConfigured()) {
+      res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>لمحة — جوجل</title><body style="font-family:sans-serif;padding:32px;line-height:1.9"><h2>ربط جوجل جاهز في لمحة، بس مفاتيح Google OAuth لسا ما انحطت في الخادم</h2><p>لازم صاحب المنصة يسوّي Web OAuth client في Google Cloud ويحط GOOGLE_CLIENT_ID وGOOGLE_CLIENT_SECRET في إعدادات Render. بعدها أي شخص يقدر يفتح حساب لمحة من جوجل.</p></body></html>');
+    }
+    const state = crypto.randomBytes(32).toString('base64url');
+    const nonce = crypto.randomBytes(32).toString('base64url');
+    const verifier = crypto.randomBytes(48).toString('base64url');
+    const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+    const redirectUri = lamhaGoogleRedirectUri(req);
+    lamhaGoogleStates.set(state, { verifier, nonce, redirectUri,
+      returnTo: url.searchParams.get('return') === 'app' ? 'app' : 'web',
+      country: lamhaCleanCountry(url.searchParams.get('country')) || 'YE',
+      language: lamhaCleanLanguage(url.searchParams.get('language')) || 'ar',
+      handle: String(url.searchParams.get('handle') || '').replace(/^@/, '').slice(0, 24),
+      name: cleanText(url.searchParams.get('name') || '', 30),
+      expiresAt: Date.now() + 10 * 60 * 1000 });
+    const auth = new URL(lamhaGoogleEndpoint('GOOGLE_AUTH_URL', 'https://accounts.google.com/o/oauth2/v2/auth'));
+    auth.search = new URLSearchParams({
+      client_id: lamhaGoogleClientId(), redirect_uri: redirectUri, response_type: 'code',
+      scope: 'openid email profile', state, nonce,
+      code_challenge: challenge, code_challenge_method: 'S256',
+      prompt: 'select_account', access_type: 'online',
+    }).toString();
+    return lamhaRedirect(res, auth.toString());
+  }
+  if (pathname === '/api/lamha/google/callback' && req.method === 'GET') {
+    const stateKey = String(url.searchParams.get('state') || '');
+    const state = lamhaGoogleStates.get(stateKey);
+    lamhaGoogleStates.delete(stateKey);
+    const fail = msg => lamhaRedirect(res, lamhaGoogleReturn(state, { googleError: msg }));
+    if (!state || state.expiresAt < Date.now()) return fail('انتهت محاولة الدخول بجوجل، ارجع للمحة واضغط الزر مرة ثانية');
+    if (url.searchParams.get('error')) return fail('ما اكتمل الدخول بجوجل، تقدر تحاول مرة ثانية');
+    const code = String(url.searchParams.get('code') || '');
+    if (!code || !lamhaGoogleConfigured()) return fail('جوجل ما ردّ برمز دخول، حاول مرة ثانية');
+    try {
+      const tokenData = await lamhaRequestJson(
+        lamhaGoogleEndpoint('GOOGLE_TOKEN_URL', 'https://oauth2.googleapis.com/token'), {
+          code, client_id: lamhaGoogleClientId(), client_secret: lamhaGoogleClientSecret(),
+          redirect_uri: state.redirectUri, grant_type: 'authorization_code',
+          code_verifier: state.verifier,
+        });
+      if (!tokenData.id_token) throw new Error('no id_token');
+      const infoUrl = new URL(lamhaGoogleEndpoint('GOOGLE_TOKENINFO_URL', 'https://oauth2.googleapis.com/tokeninfo'));
+      infoUrl.searchParams.set('id_token', tokenData.id_token);
+      const claims = await lamhaRequestJson(infoUrl.toString(), null);
+      const exp = Number(claims.exp || 0) * 1000;
+      if (claims.aud !== lamhaGoogleClientId()
+        || !['accounts.google.com', 'https://accounts.google.com'].includes(String(claims.iss || ''))
+        || !exp || exp < Date.now()
+        || (claims.nonce && claims.nonce !== state.nonce)) throw new Error('bad id_token');
+      const { user, created } = await lamhaGoogleAccount(claims, state);
+      const token = crypto.randomBytes(32).toString('base64url');
+      lamhaSessions.set(crypto.createHash('sha256').update(token).digest('hex'), usernameKey(user.handle));
+      const exchange = crypto.randomBytes(32).toString('base64url');
+      lamhaGoogleExchanges.set(crypto.createHash('sha256').update(exchange).digest('hex'),
+        { token, handle: user.handle, created, expiresAt: Date.now() + 5 * 60 * 1000 });
+      return lamhaRedirect(res, lamhaGoogleReturn(state,
+        { googleCode: exchange, created: created ? '1' : '0' }));
+    } catch (e) {
+      return fail('ما قدرنا نتحقق من حساب جوجل الآن، حاول مرة ثانية');
+    }
+  }
+  if (pathname === '/api/lamha/google/exchange' && req.method === 'POST') {
+    if (authRateLimited(req)) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة، انتظر شوي وحاول مرة ثانية' });
+    let body; try { body = await readJsonBody(req); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
+    const key = crypto.createHash('sha256').update(String(body.code || '')).digest('hex');
+    const ex = lamhaGoogleExchanges.get(key);
+    lamhaGoogleExchanges.delete(key); // one-time only
+    const user = ex && ex.expiresAt >= Date.now() ? lamha.users[usernameKey(ex.handle)] : null;
+    if (!ex || !user) return sendJson(res, 401, { ok: false, error: 'انتهى رمز الدخول بجوجل، اضغط الزر مرة ثانية' });
+    return sendJson(res, ex.created ? 201 : 200,
+      { ok: true, provider: 'google', created: !!ex.created, token: ex.token, me: lamhaPublicUser(user, user) });
+  }
+  return sendJson(res, 404, { ok: false, error: 'not found' });
+}
+
 function lamhaCors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Lamha-Caption, X-Lamha-Tags, X-Lamha-Edit, X-Lamha-Visibility, X-Lamha-Comments-Off, X-Lamha-Location, X-Lamha-Allow-Duet, X-Lamha-Allow-Stitch');
 }
+
+function lamhaMediaBytes(p) {
+  if (p.mediaBytes) return Number(p.mediaBytes) || 0;
+  return p.media ? Math.floor(String(p.media).length * 3 / 4) : 0;
+}
+function lamhaPruneMedia(keepId) {
+  lamha.posts = lamha.posts.slice(-200);
+  let total = lamha.posts.reduce((n, p) => n + lamhaMediaBytes(p), 0);
+  while (total > LAMHA_MEDIA_BUDGET_BYTES) {
+    const i = lamha.posts.findIndex(p => p.id !== keepId);
+    if (i < 0) break;
+    const [old] = lamha.posts.splice(i, 1);
+    total -= lamhaMediaBytes(old);
+    if (old.mediaFile) { try { fs.unlinkSync(path.join(LAMHA_MEDIA_DIR, path.basename(old.mediaFile))); } catch (e) {} }
+    Object.values(lamha.users).forEach(u => { if (u.pinned) u.pinned = u.pinned.filter(id => id !== old.id); });
+  }
+}
+function lamhaServeMedia(req, res, id) {
+  const post = lamha.posts.find(p => p.id === id && p.mediaFile);
+  if (!post) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('المنشور مو موجود'); }
+  let me = lamhaUser(req);
+  if (!me) { try { const t = new URL(req.url, 'http://localhost').searchParams.get('t');
+    if (t) { const hk = lamhaSessions.get(crypto.createHash('sha256').update(t).digest('hex'));
+      if (hk) me = lamha.users[hk] || null; } } catch (e) {} }
+  if (!lamhaCanSeePost(post, me)) { res.writeHead(403); return res.end('private'); }
+  const file = path.join(LAMHA_MEDIA_DIR, path.basename(post.mediaFile));
+  let stat; try { stat = fs.statSync(file); } catch (e) { res.writeHead(404); return res.end(); }
+  const type = LAMHA_VIDEO_TYPES.has(post.mediaType) ? post.mediaType : 'video/mp4';
+  const range = String(req.headers.range || '').match(/^bytes=(\d*)-(\d*)$/);
+  res.setHeader('Content-Type', type);
+  res.setHeader('Accept-Ranges', 'bytes');
+  res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (range && (range[1] || range[2])) {
+    let start = range[1] ? Number(range[1]) : Math.max(0, stat.size - Number(range[2]));
+    let end = range[1] && range[2] ? Number(range[2]) : stat.size - 1;
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= stat.size) {
+      res.writeHead(416, { 'Content-Range': 'bytes */' + stat.size }); return res.end();
+    }
+    end = Math.min(end, stat.size - 1);
+    res.writeHead(206, { 'Content-Range': `bytes ${start}-${end}/${stat.size}`, 'Content-Length': end - start + 1 });
+    return fs.createReadStream(file, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { 'Content-Length': stat.size });
+  return fs.createReadStream(file).pipe(res);
+}
+function lamhaUploadVideo(req, res, me) {
+  const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  if (!LAMHA_VIDEO_TYPES.has(type))
+    return sendJson(res, 400, { ok: false, error: 'اختر فيديو MP4 أو WebM أو MOV من جوالك' });
+  const declared = Number(req.headers['content-length'] || 0);
+  if (declared > LAMHA_VIDEO_MAX_BYTES) {
+    sendJson(res, 413, { ok: false, error: 'الفيديو أكبر من 100 ميجا، وهو أكبر حد يقدر عليه الخادم المجاني' });
+    return req.destroy();
+  }
+  let cap = 'منشوري على لمحة', tags = '', edit = null;
+  try { edit = lamhaCleanEdit(JSON.parse(decodeURIComponent(String(req.headers['x-lamha-edit'] || 'null')))); } catch (e) {}
+  const visibility = req.headers['x-lamha-visibility'] === 'private' ? 'private' : 'public';
+  const commentsOff = req.headers['x-lamha-comments-off'] === '1';
+  let location = ''; try { location = cleanText(decodeURIComponent(String(req.headers['x-lamha-location'] || '')), 60); } catch (e) {}
+  const allowDuet = req.headers['x-lamha-allow-duet'] !== '0';
+  const allowStitch = req.headers['x-lamha-allow-stitch'] !== '0';
+  try { cap = cleanText(decodeURIComponent(String(req.headers['x-lamha-caption'] || '')), 220) || cap; } catch (e) {}
+  try { tags = cleanText(decodeURIComponent(String(req.headers['x-lamha-tags'] || '')), 120); } catch (e) {}
+  fs.mkdirSync(LAMHA_MEDIA_DIR, { recursive: true });
+  const id = 'p' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+  const ext = type === 'video/webm' ? '.webm' : type === 'video/quicktime' ? '.mov' : type === 'video/3gpp' ? '.3gp' : '.mp4';
+  const fileName = id + ext;
+  const tmp = path.join(LAMHA_MEDIA_DIR, fileName + '.upload');
+  const out = fs.createWriteStream(tmp, { mode: 0o600 });
+  let size = 0, done = false;
+  const fail = (code, error) => {
+    if (done) return; done = true;
+    try { out.destroy(); } catch (e) {}
+    try { fs.unlinkSync(tmp); } catch (e) {}
+    if (!res.headersSent) sendJson(res, code, { ok: false, error });
+    try { req.destroy(); } catch (e) {}
+  };
+  req.on('data', chunk => {
+    size += chunk.length;
+    if (size > LAMHA_VIDEO_MAX_BYTES) return fail(413, 'الفيديو أكبر من 100 ميجا، وهو أكبر حد يقدر عليه الخادم المجاني');
+    if (!out.write(chunk)) { req.pause(); out.once('drain', () => req.resume()); }
+  });
+  req.on('aborted', () => fail(400, 'انقطع رفع الفيديو، جرّب مرة ثانية'));
+  req.on('error', () => fail(400, 'انقطع رفع الفيديو، جرّب مرة ثانية'));
+  out.on('error', () => fail(500, 'الخادم ما قدر يحفظ الفيديو، جرّب مرة ثانية'));
+  req.on('end', () => {
+    if (done) return;
+    out.end(() => {
+      if (done) return; done = true;
+      if (!size) { try { fs.unlinkSync(tmp); } catch (e) {} return sendJson(res, 400, { ok: false, error: 'اختر فيديو من جوالك' }); }
+      try { fs.renameSync(tmp, path.join(LAMHA_MEDIA_DIR, fileName)); }
+      catch (e) { try { fs.unlinkSync(tmp); } catch (_) {} return sendJson(res, 500, { ok: false, error: 'الخادم ما قدر يحفظ الفيديو، جرّب مرة ثانية' }); }
+      const post = { id, handle: me.handle, name: me.name, cap, tags, kind: 'video',
+        mediaFile: fileName, mediaType: type, mediaBytes: size, at: Date.now(), likes: [], comments: [], views: 0,
+        edit, visibility, commentsOff, location, allowDuet, allowStitch };
+      lamha.posts.push(post);
+      lamhaPruneMedia(post.id);
+      saveLamha();
+      return sendJson(res, 201, { ok: true, post: lamhaPublicPost(post, me), videoMaxBytes: LAMHA_VIDEO_MAX_BYTES });
+    });
+  });
+}
+
+
 async function handleLamha(req, res, pathname) {
   lamhaCors(res);
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   const me = lamhaUser(req);
+  if (pathname.startsWith('/api/lamha/google/')) return handleLamhaGoogle(req, res, pathname);
+  const mMedia = pathname.match(/^\/api\/lamha\/media\/([\w-]+)$/);
+  if (mMedia && (req.method === 'GET' || req.method === 'HEAD')) return lamhaServeMedia(req, res, mMedia[1]);
+
+  /* Private messages between real accounts (Mohammed asked to develop
+     Lamha; DMs were the biggest not-built piece). Stored on the server
+     account, recipient's messagesWho setting and blocks enforced. */
+  if (pathname === '/api/lamha/messages' && (req.method === 'GET' || req.method === 'POST')) {
+    if (!me) return sendJson(res, 401, { ok: false, error: 'سجّل دخولك بحسابك الحقيقي عشان تراسل الناس' });
+    const pubMsg = m => ({ id: m.id, from: m.from, to: m.to, text: m.text, at: m.at, read: !!m.read });
+    if (req.method === 'GET') {
+      const withH = String(new URL(req.url, 'http://localhost').searchParams.get('with') || '').replace(/^@/, '');
+      if (withH) {
+        const other = lamha.users[usernameKey(withH)];
+        if (!other) return sendJson(res, 404, { ok: false, error: 'هذا الحساب مو موجود في لمحة' });
+        const thread = lamha.messages.filter(m =>
+          (m.from === me.handle && m.to === other.handle) || (m.from === other.handle && m.to === me.handle));
+        let changed = false;
+        thread.forEach(m => { if (m.to === me.handle && !m.read) { m.read = true; changed = true; } });
+        if (changed) saveLamha();
+        return sendJson(res, 200, { ok: true, with: { handle: other.handle, name: other.name, avatar: other.avatar || '' },
+          messages: thread.slice(-200).map(pubMsg) });
+      }
+      const byOther = new Map();
+      for (const m of lamha.messages) {
+        if (m.from !== me.handle && m.to !== me.handle) continue;
+        const otherH = m.from === me.handle ? m.to : m.from;
+        const cur = byOther.get(otherH) || { handle: otherH, lastText: '', lastAt: 0, unread: 0, mine: false };
+        if (m.at >= cur.lastAt) { cur.lastText = m.text; cur.lastAt = m.at; cur.mine = m.from === me.handle; }
+        if (m.to === me.handle && !m.read) cur.unread++;
+        byOther.set(otherH, cur);
+      }
+      const conversations = [...byOther.values()].sort((a, b) => b.lastAt - a.lastAt).map(c => {
+        const u = lamha.users[usernameKey(c.handle)] || {};
+        return { ...c, name: u.name || c.handle, avatar: u.avatar || '' };
+      });
+      return sendJson(res, 200, { ok: true, conversations,
+        unreadTotal: conversations.reduce((n, c) => n + c.unread, 0) });
+    }
+    let body; try { body = await readJsonBody(req, 8192); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
+    const other = lamha.users[usernameKey(String(body.to || '').replace(/^@/, ''))];
+    const text = cleanText(body.text || '', 1000);
+    if (!other) return sendJson(res, 404, { ok: false, error: 'هذا الحساب مو موجود في لمحة، لازم يسجّل حسابًا حقيقيًا أولًا' });
+    if (other.handle === me.handle) return sendJson(res, 400, { ok: false, error: 'ما تقدر ترسل رسالة لنفسك' });
+    if (!text) return sendJson(res, 400, { ok: false, error: 'اكتب رسالتك أولًا' });
+    if (lamhaBlocked(me.handle, other.handle)) return sendJson(res, 403, { ok: false, error: 'المراسلة مقفلة بينك وبين هذا الحساب' });
+    const who = lamhaSettings(other).messagesWho;
+    if (who === 'off') return sendJson(res, 403, { ok: false, error: '@' + other.handle + ' قافل الرسائل الخاصة' });
+    if (who === 'following' && !(other.following || []).includes(me.handle))
+      return sendJson(res, 403, { ok: false, error: '@' + other.handle + ' يستقبل الرسائل من اللي يتابعهم بس' });
+    const msg = { id: crypto.randomBytes(8).toString('hex'), from: me.handle, to: other.handle, text, at: Date.now(), read: false };
+    lamha.messages.push(msg);
+    if (lamha.messages.length > 5000) lamha.messages = lamha.messages.slice(-5000);
+    saveLamha();
+    return sendJson(res, 201, { ok: true, message: pubMsg(msg) });
+  }
+  if (pathname === '/api/lamha/search' && req.method === 'GET') {
+    const norm = v => String(v || '').toLowerCase().replace(/^[@#]+/, '')
+      .replace(/[\u064b-\u0652\u0640]/g, '').replace(/[إأآ]/g, 'ا')
+      .replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').trim();
+    const q = norm(new URL(req.url, 'http://localhost').searchParams.get('q') || '');
+    const accounts = Object.values(lamha.users)
+      .filter(u => (!me || !lamhaBlocked(me.handle, u.handle)) &&
+        (!q || norm(u.handle + ' ' + u.name + ' ' + lamhaCleanCountry(u.country) + ' ' + lamhaCleanLanguage(u.language)).includes(q)))
+      .sort((a, b) => (norm(b.handle) === q) - (norm(a.handle) === q))
+      .slice(0, 50)
+      .map(u => ({ handle: u.handle, name: u.name, avatar: u.avatar || '',
+        country: lamhaCleanCountry(u.country), language: lamhaCleanLanguage(u.language),
+        private: lamhaSettings(u).private, mine: !!(me && me.handle === u.handle),
+        followers: Object.values(lamha.users).filter(x => (x.following || []).includes(u.handle)).length,
+        followingByMe: !!(me && (me.following || []).includes(u.handle)) }));
+    const posts = lamha.posts.slice().sort((a, b) => b.at - a.at)
+      .filter(post => lamhaCanSeePost(post, me) &&
+        (!q || norm(post.cap + ' ' + (post.tags || '') + ' ' + post.handle + ' ' + post.name).includes(q)))
+      .slice(0, 50).map(post => lamhaPublicPost(post, me));
+    return sendJson(res, 200, { ok: true, accounts, posts });
+  }
   if (pathname === '/api/lamha/feed' && req.method === 'GET') {
-    const posts = lamha.posts.slice().sort((a, b) => b.at - a.at).slice(0, 100)
+    const posts = lamha.posts.slice().sort((a, b) => b.at - a.at)
+      .filter(p => lamhaCanSeePost(p, me)).slice(0, 100)
       .map(p => lamhaPublicPost(p, me));
-    return sendJson(res, 200, { ok: true, posts, users: Object.keys(lamha.users).length,
-      me: me ? { handle: me.handle, name: me.name, following: me.following || [] } : null });
+    const accounts = Object.values(lamha.users)
+      .filter(u => !me || !lamhaBlocked(me.handle, u.handle))
+      .map(u => ({ handle: u.handle, name: u.name, avatar: u.avatar || '',
+        country: lamhaCleanCountry(u.country), language: lamhaCleanLanguage(u.language),
+        private: lamhaSettings(u).private, mine: !!(me && me.handle === u.handle),
+        followingByMe: !!(me && (me.following || []).includes(u.handle)) }));
+    return sendJson(res, 200, { ok: true, global: true, posts, accounts, lives: lamhaLiveList(),
+      users: Object.keys(lamha.users).length, videoMaxBytes: LAMHA_VIDEO_MAX_BYTES, googleConfigured: lamhaGoogleConfigured(),
+      me: me ? lamhaPublicUser(me, me) : null });
   }
   if ((pathname === '/api/lamha/register' || pathname === '/api/lamha/login') && req.method === 'POST') {
     if (authRateLimited(req)) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة، انتظر شوي وحاول مرة ثانية' });
     let body; try { body = await readJsonBody(req); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
-    const handle = String(body.handle || '').trim().replace(/^@/, '').replace(/\s+/g, '_');
+    let handle = String(body.handle || '').trim().replace(/^@/, '').replace(/\s+/g, '_');
+    const email = String(body.email || '').trim().toLowerCase();
     const name = cleanText(body.name || handle, 30) || handle;
     const password = String(body.password || '');
-    if (!validUsername(handle)) return sendJson(res, 400, { ok: false, error: 'اسم المستخدم من 3 إلى 24 حرفًا أو رقمًا' });
     if (password.length < 6 || password.length > 72) return sendJson(res, 400, { ok: false, error: 'كلمة المرور 6 أحرف على الأقل' });
-    const hk = usernameKey(handle);
+    let hk = usernameKey(handle);
     if (pathname === '/api/lamha/register') {
+      if (!validUsername(handle)) return sendJson(res, 400, { ok: false, error: 'اسم المستخدم من 3 إلى 24 حرفًا أو رقمًا' });
+      if (email && !validEmail(email)) return sendJson(res, 400, { ok: false, error: 'اكتب بريدًا إلكترونيًا صحيحًا' });
       if (lamha.users[hk]) return sendJson(res, 409, { ok: false, error: 'اسم المستخدم موجود، سجّل دخول أو اختر اسمًا ثانيًا' });
-      lamha.users[hk] = { handle, name, password: await makePasswordRecord(password),
-        following: [], createdAt: new Date().toISOString() };
+      if (email && Object.values(lamha.users).some(u => usernameKey(u.email || '') === email))
+        return sendJson(res, 409, { ok: false, error: 'هذا البريد مسجل أصلًا، سجّل دخول به' });
+      lamha.users[hk] = { handle, name, email, authProvider: 'password', passwordSet: true, password: await makePasswordRecord(password),
+        country: lamhaCleanCountry(body.country) || 'YE', language: lamhaCleanLanguage(body.language) || 'ar',
+        following: [], bio: '', avatar: '', cover: '', pinned: [],
+        createdAt: new Date().toISOString() };
       saveLamha();
     } else {
-      const u = lamha.users[hk];
+      let u = lamha.users[hk];
+      if (!u && email) u = Object.values(lamha.users).find(x => usernameKey(x.email || '') === email) || null;
       if (!u || !(await verifyPassword(password, u.password)))
-        return sendJson(res, 401, { ok: false, error: 'اسم المستخدم أو كلمة المرور خطأ' });
+        return sendJson(res, 401, { ok: false, error: 'اسم المستخدم أو البريد أو كلمة المرور خطأ' });
+      handle = u.handle; hk = usernameKey(handle);
     }
     const u = lamha.users[hk];
     const token = crypto.randomBytes(32).toString('base64url');
     lamhaSessions.set(crypto.createHash('sha256').update(token).digest('hex'), hk);
     return sendJson(res, pathname.endsWith('register') ? 201 : 200,
-      { ok: true, token, me: { handle: u.handle, name: u.name, following: u.following || [] } });
+      { ok: true, token, me: lamhaPublicUser(u, u) });
+  }
+  if (pathname === '/api/lamha/profile' && req.method === 'GET') {
+    const q = new URL(req.url, 'http://localhost').searchParams.get('handle') || '';
+    const u = lamha.users[usernameKey(String(q).replace(/^@/, ''))];
+    if (!u) return sendJson(res, 404, { ok: false, error: 'الحساب مو موجود' });
+    const pinned = u.pinned || [];
+    const locked = lamhaSettings(u).private && !(me && me.handle === u.handle) &&
+      !lamha.posts.some(p => p.handle === u.handle && lamhaCanSeePost(p, me)) &&
+      !((u.closeFriends || []).includes(me && me.handle));
+    const posts = (locked ? [] : lamha.posts.filter(p => p.handle === u.handle && lamhaCanSeePost(p, me)))
+      .sort((a, b) => (pinned.includes(b.id) - pinned.includes(a.id)) || (b.at - a.at))
+      .map(p => lamhaPublicPost(p, me));
+    const reposts = locked ? [] : lamha.posts
+      .filter(p => (p.reposts || []).includes(u.handle) && lamhaCanSeePost(p, me))
+      .sort((a, b) => b.at - a.at).map(p => lamhaPublicPost(p, me));
+    const user = lamhaPublicUser(u, me); user.privateLocked = !!locked;
+    return sendJson(res, 200, { ok: true, user, posts, reposts });
+  }
+  const mView = pathname.match(/^\/api\/lamha\/posts\/([\w-]+)\/view$/);
+  if (mView && req.method === 'POST') {
+    const post = lamha.posts.find(p => p.id === mView[1]);
+    if (!post || !lamhaCanSeePost(post, me)) return sendJson(res, 404, { ok: false, error: 'المنشور مو موجود' });
+    if (!me || me.handle !== post.handle) { post.views = (post.views || 0) + 1; saveLamha(); }
+    return sendJson(res, 200, { ok: true, views: post.views || 0 });
   }
   if (!me) return sendJson(res, 401, { ok: false, error: 'لازم تسجل دخول بحسابك في لمحة أولًا' });
+  if (pathname === '/api/lamha/settings' && req.method === 'POST') {
+    let body; try { body = await readJsonBody(req); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
+    const cur = lamhaSettings(me), inc = (body && body.settings) || {};
+    for (const k of ['private','reuse','downloads','followingVisible','likedVisible','notifyLike','notifyComment','notifyFollow','notifyLive','dataSaver','followingFirst'])
+      if (inc[k] !== undefined) cur[k] = !!inc[k];
+    for (const k of ['commentsWho','mentionsWho','messagesWho'])
+      if (['all','following','off'].includes(inc[k])) cur[k] = inc[k];
+    me.settings = cur; saveLamha();
+    return sendJson(res, 200, { ok: true, me: lamhaPublicUser(me, me) });
+  }
+  if ((pathname === '/api/lamha/block' || pathname === '/api/lamha/close-friend') && req.method === 'POST') {
+    let body; try { body = await readJsonBody(req); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
+    const target = lamha.users[usernameKey(String(body.handle || '').replace(/^@/, ''))];
+    if (!target || target.handle === me.handle) return sendJson(res, 400, { ok: false, error: 'الحساب مو موجود' });
+    const key = pathname.endsWith('block') ? 'blocked' : 'closeFriends';
+    me[key] = me[key] || [];
+    const i = me[key].indexOf(target.handle);
+    if (i >= 0) me[key].splice(i, 1); else me[key].push(target.handle);
+    if (key === 'blocked' && i < 0) me.following = (me.following || []).filter(h => h !== target.handle);
+    saveLamha();
+    return sendJson(res, 200, { ok: true, me: lamhaPublicUser(me, me) });
+  }
+  if (pathname === '/api/lamha/password' && req.method === 'POST') {
+    let body; try { body = await readJsonBody(req); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
+    if (me.passwordSet !== false && !(await verifyPassword(String(body.old || ''), me.password)))
+      return sendJson(res, 401, { ok: false, error: 'كلمة المرور الحالية خطأ' });
+    const np = String(body.new || '');
+    if (np.length < 6 || np.length > 72) return sendJson(res, 400, { ok: false, error: 'كلمة المرور الجديدة 6 أحرف على الأقل' });
+    me.password = await makePasswordRecord(np); me.passwordSet = true;
+    if (me.authProvider === 'google') me.authProvider = 'password+google';
+    saveLamha();
+    return sendJson(res, 200, { ok: true });
+  }
+  if (pathname === '/api/lamha/export' && req.method === 'GET') {
+    return sendJson(res, 200, { ok: true, exportedAt: new Date().toISOString(),
+      account: { handle: me.handle, name: me.name, email: me.email || '', googleLinked: !!me.googleSub, authProvider: me.authProvider || 'password', bio: me.bio || '', links: lamhaCleanLinks(me.links), whatsapp: lamhaCleanWhatsapp(me.whatsapp), createdAt: me.createdAt || null,
+        following: me.following || [], settings: lamhaSettings(me),
+        blocked: me.blocked || [], closeFriends: me.closeFriends || [] },
+      posts: lamha.posts.filter(p => p.handle === me.handle).map(p => lamhaPublicPost(p, me)) });
+  }
+  if (pathname === '/api/lamha/delete-account' && req.method === 'POST') {
+    let body; try { body = await readJsonBody(req); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
+    const googleOnly = me.passwordSet === false;
+    if (googleOnly ? String(body.confirm || '') !== 'حذف'
+        : !(await verifyPassword(String(body.password || ''), me.password)))
+      return sendJson(res, 401, { ok: false, error: googleOnly ? 'اكتب «حذف» عشان نحذف حساب جوجل نهائيًا' : 'كلمة المرور خطأ، ما انحذف حسابك' });
+    for (const p of lamha.posts.filter(p => p.handle === me.handle && p.mediaFile))
+      try { fs.unlinkSync(path.join(LAMHA_MEDIA_DIR, path.basename(p.mediaFile))); } catch (e) {}
+    lamha.posts = lamha.posts.filter(p => p.handle !== me.handle);
+    Object.values(lamha.users).forEach(u => { u.following = (u.following || []).filter(h => h !== me.handle); });
+    delete lamha.users[usernameKey(me.handle)];
+    for (const [k, hk] of lamhaSessions) if (hk === usernameKey(me.handle)) lamhaSessions.delete(k);
+    saveLamha();
+    return sendJson(res, 200, { ok: true });
+  }
+  if (pathname === '/api/lamha/analytics' && req.method === 'GET') {
+    const mine = lamha.posts.filter(p => p.handle === me.handle);
+    return sendJson(res, 200, { ok: true, analytics: {
+      posts: mine.length,
+      views: mine.reduce((n, p) => n + (p.views || 0), 0),
+      likes: mine.reduce((n, p) => n + (p.likes || []).length, 0),
+      comments: mine.reduce((n, p) => n + (p.comments || []).length, 0),
+      followers: Object.values(lamha.users).filter(x => (x.following || []).includes(me.handle)).length,
+      following: (me.following || []).length } });
+  }
+  // ===== live broadcast: signaling only on the free server, video is
+  // peer-to-peer WebRTC between phones (no recording, may fail on some
+  // networks without a TURN relay, which costs money) =====
+  if (pathname === '/api/lamha/live/start' && req.method === 'POST') {
+    let body; try { body = await readJsonBody(req); } catch (e) { body = {}; }
+    for (const [id, l] of lamhaLives) if (l.host === me.handle) lamhaLives.delete(id);
+    const id = 'live' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+    lamhaLives.set(id, { id, host: me.handle, name: me.name, avatar: me.avatar || '',
+      title: cleanText(body.title || '', 80) || ('بث ' + me.name),
+      topic: cleanText(body.topic || 'عام', 30) || 'عام',
+      visibility: ['public', 'followers', 'close'].includes(body.visibility) ? body.visibility : 'public',
+      commentsOff: !!body.commentsOff, at: Date.now(),
+      lastSeen: Date.now(), viewers: new Set(), signals: [], chat: [] });
+    return sendJson(res, 201, { ok: true, live: lamhaLiveList().find(l => l.id === id) });
+  }
+  const mLive = pathname.match(/^\/api\/lamha\/live\/([\w-]+)\/(end|join|leave|signal|signals|chat)$/);
+  if (mLive) {
+    lamhaLiveList(); // prune stale
+    const live = lamhaLives.get(mLive[1]);
+    if (!live) return sendJson(res, 404, { ok: false, error: 'البث انتهى أو مو موجود' });
+    const action = mLive[2];
+    if (action === 'end' && req.method === 'POST') {
+      if (live.host !== me.handle) return sendJson(res, 403, { ok: false, error: 'هذا مو بثك' });
+      lamhaLives.delete(live.id);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (action === 'join' && req.method === 'POST') {
+      if (lamhaBlocked(me.handle, live.host)) return sendJson(res, 403, { ok: false, error: 'ما تقدر تدخل هذا البث' });
+      if (live.host !== me.handle && live.visibility === 'followers' && !(me.following || []).includes(live.host))
+        return sendJson(res, 403, { ok: false, error: 'هذا البث للي يتابعون صاحب الحساب بس' });
+      if (live.host !== me.handle && live.visibility === 'close') {
+        const host = lamha.users[usernameKey(live.host)] || {};
+        if (!(host.closeFriends || []).includes(me.handle))
+          return sendJson(res, 403, { ok: false, error: 'هذا البث للأصدقاء المقربين بس' });
+      }
+      const viewerId = 'v' + crypto.randomBytes(6).toString('hex');
+      live.viewers.add(viewerId);
+      live.signals.push({ to: 'host', from: viewerId, type: 'join', handle: me.handle, name: me.name, at: Date.now() });
+      return sendJson(res, 200, { ok: true, viewerId, viewers: live.viewers.size });
+    }
+    if (action === 'leave' && req.method === 'POST') {
+      let body; try { body = await readJsonBody(req); } catch (e) { body = {}; }
+      live.viewers.delete(String(body.viewerId || ''));
+      live.signals.push({ to: 'host', from: String(body.viewerId || ''), type: 'leave', at: Date.now() });
+      return sendJson(res, 200, { ok: true, viewers: live.viewers.size });
+    }
+    if (action === 'signal' && req.method === 'POST') {
+      let body; try { body = await readJsonBody(req, 200000); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
+      live.signals.push({ to: String(body.to || ''), from: String(body.from || ''),
+        type: String(body.type || ''), data: body.data || null, at: Date.now() });
+      if (live.signals.length > 500) live.signals = live.signals.slice(-500);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (action === 'signals' && req.method === 'GET') {
+      const who = new URL(req.url, 'http://localhost').searchParams.get('me') || '';
+      if (who === 'host' && live.host === me.handle) live.lastSeen = Date.now();
+      const mine = live.signals.filter(sg => sg.to === who);
+      live.signals = live.signals.filter(sg => sg.to !== who);
+      return sendJson(res, 200, { ok: true, signals: mine, chat: live.chat.slice(-50), viewers: live.viewers.size });
+    }
+    if (action === 'chat' && req.method === 'POST') {
+      if (live.commentsOff && live.host !== me.handle)
+        return sendJson(res, 403, { ok: false, error: 'صاحب البث قفل تعليقات البث' });
+      let body; try { body = await readJsonBody(req); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
+      const text = cleanText(body.text || '', 200);
+      if (!text) return sendJson(res, 400, { ok: false, error: 'اكتب رسالتك أولًا' });
+      live.chat.push({ handle: me.handle, name: me.name, text, at: Date.now() });
+      live.chat = live.chat.slice(-100);
+      return sendJson(res, 200, { ok: true, chat: live.chat.slice(-50) });
+    }
+  }
+  if (pathname === '/api/lamha/profile' && req.method === 'POST') {
+    let body; try { body = await readJsonBody(req, 4000000); }
+    catch (e) { return sendJson(res, 413, { ok: false, error: 'الصورة كبيرة، اختر صورة أصغر' }); }
+    if (body.name !== undefined) me.name = cleanText(body.name, 30) || me.name;
+    if (body.bio !== undefined) me.bio = cleanText(body.bio, 160);
+    if (body.links !== undefined) me.links = lamhaCleanLinks(body.links);
+    if (body.whatsapp !== undefined) me.whatsapp = lamhaCleanWhatsapp(body.whatsapp);
+    if (body.country !== undefined) me.country = lamhaCleanCountry(body.country) || me.country || 'YE';
+    if (body.language !== undefined) me.language = lamhaCleanLanguage(body.language) || me.language || 'ar';
+    for (const [key, cap] of [['avatar', 800000], ['cover', 1500000]]) {
+      if (body[key] === undefined) continue;
+      const v = String(body[key] || '');
+      if (v && (!v.startsWith('data:image/') || v.length * 3 / 4 > cap))
+        return sendJson(res, 400, { ok: false, error: 'الصورة كبيرة أو مو صورة صحيحة' });
+      me[key] = v;
+    }
+    lamha.posts.forEach(p => { if (p.handle === me.handle) p.name = me.name; });
+    saveLamha();
+    return sendJson(res, 200, { ok: true, me: lamhaPublicUser(me, me) });
+  }
+  const mRepost = pathname.match(/^\/api\/lamha\/posts\/([\w-]+)\/repost$/);
+  if (mRepost && req.method === 'POST') {
+    const post = lamha.posts.find(p => p.id === mRepost[1]);
+    if (!post || !lamhaCanSeePost(post, me)) return sendJson(res, 404, { ok: false, error: 'المنشور مو موجود' });
+    if (post.handle === me.handle) return sendJson(res, 400, { ok: false, error: 'هذا منشورك، إعادة النشر لمنشورات الناس' });
+    post.reposts = post.reposts || [];
+    const i = post.reposts.indexOf(me.handle);
+    if (i >= 0) post.reposts.splice(i, 1); else post.reposts.push(me.handle);
+    saveLamha();
+    return sendJson(res, 200, { ok: true, reposted: i < 0, post: lamhaPublicPost(post, me) });
+  }
+  const mPin = pathname.match(/^\/api\/lamha\/posts\/([\w-]+)\/pin$/);
+  if (mPin && req.method === 'POST') {
+    const post = lamha.posts.find(p => p.id === mPin[1]);
+    if (!post || post.handle !== me.handle)
+      return sendJson(res, 404, { ok: false, error: 'هذا مو منشورك' });
+    me.pinned = me.pinned || [];
+    const i = me.pinned.indexOf(post.id);
+    if (i >= 0) me.pinned.splice(i, 1);
+    else { if (me.pinned.length >= 3) return sendJson(res, 400, { ok: false, error: 'تقدر تثبّت 3 منشورات بس، شيل واحد أولًا' }); me.pinned.unshift(post.id); }
+    saveLamha();
+    return sendJson(res, 200, { ok: true, pinned: me.pinned, post: lamhaPublicPost(post, me) });
+  }
   if (pathname === '/api/lamha/posts' && req.method === 'POST') {
+    if (String(req.headers['content-type'] || '').startsWith('video/')) return lamhaUploadVideo(req, res, me);
     let body; try { body = await readJsonBody(req, 12000000); }
-    catch (e) { return sendJson(res, 413, { ok: false, error: 'الملف كبير، الصورة حتى 3 ميجا والفيديو حتى 8 ميجا' }); }
+    catch (e) { return sendJson(res, 413, { ok: false, error: 'الملف كبير، الصورة حتى 3 ميجا والفيديو حتى 100 ميجا' }); }
     const kind = body.kind === 'video' ? 'video' : 'image';
     const media = String(body.media || '');
     const cap = cleanText(body.cap || '', 220) || 'منشوري على لمحة';
@@ -540,19 +1258,59 @@ async function handleLamha(req, res, pathname) {
     if (!media.startsWith('data:' + kind + '/'))
       return sendJson(res, 400, { ok: false, error: 'اختر فيديو أو صورة من جوالك' });
     const bytes = Math.floor(media.length * 3 / 4);
-    if (bytes > (kind === 'video' ? 8 * 1024 * 1024 : 3 * 1024 * 1024))
-      return sendJson(res, 413, { ok: false, error: 'الملف كبير، الصورة حتى 3 ميجا والفيديو حتى 8 ميجا' });
+    // Legacy JSON/base64 posts stay small; new clients stream video raw.
+    if (bytes > (kind === 'video' ? 8 * 1024 * 1024 : LAMHA_IMAGE_MAX_BYTES))
+      return sendJson(res, 413, { ok: false, error: 'الملف كبير، الصورة حتى 3 ميجا والفيديو حتى 100 ميجا' });
     const post = { id: 'p' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'),
-      handle: me.handle, name: me.name, cap, tags, kind, media, at: Date.now(), likes: [], comments: [] };
+      handle: me.handle, name: me.name, cap, tags, kind, media, at: Date.now(), likes: [], comments: [], views: 0,
+      edit: lamhaCleanEdit(body.edit), visibility: body.visibility === 'private' ? 'private' : 'public',
+      commentsOff: !!body.commentsOff, location: cleanText(body.location || '', 60),
+      allowDuet: body.allowDuet !== false, allowStitch: body.allowStitch !== false };
+    post.mediaBytes = bytes;
     lamha.posts.push(post);
-    lamha.posts = lamha.posts.slice(-200);
+    lamhaPruneMedia(post.id);
     saveLamha();
     return sendJson(res, 201, { ok: true, post: lamhaPublicPost(post, me) });
+  }
+  const mManage = pathname.match(/^\/api\/lamha\/posts\/([\w-]+)\/(edit|delete|report)$/);
+  if (mManage && req.method === 'POST') {
+    const post = lamha.posts.find(p => p.id === mManage[1]);
+    if (!post) return sendJson(res, 404, { ok: false, error: 'المنشور مو موجود' });
+    if (mManage[2] === 'report') {
+      post.reports = post.reports || [];
+      if (!post.reports.includes(me.handle)) post.reports.push(me.handle);
+      saveLamha();
+      return sendJson(res, 200, { ok: true, reports: post.reports.length });
+    }
+    if (post.handle !== me.handle) return sendJson(res, 404, { ok: false, error: 'هذا مو منشورك' });
+    if (mManage[2] === 'delete') {
+      if (post.mediaFile) try { fs.unlinkSync(path.join(LAMHA_MEDIA_DIR, path.basename(post.mediaFile))); } catch (e) {}
+      lamha.posts = lamha.posts.filter(p => p.id !== post.id);
+      me.pinned = (me.pinned || []).filter(id => id !== post.id);
+      saveLamha();
+      return sendJson(res, 200, { ok: true });
+    }
+    let body; try { body = await readJsonBody(req); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
+    if (body.cap !== undefined) { post.cap = cleanText(body.cap, 220) || post.cap;
+      post.tags = cleanText(body.tags !== undefined ? body.tags : ((post.cap.match(/#\S+/g) || []).join(' ')), 120); }
+    if (body.edit !== undefined) post.edit = lamhaCleanEdit(body.edit);
+    if (body.visibility !== undefined) post.visibility = body.visibility === 'private' ? 'private' : 'public';
+    if (body.commentsOff !== undefined) post.commentsOff = !!body.commentsOff;
+    saveLamha();
+    return sendJson(res, 200, { ok: true, post: lamhaPublicPost(post, me) });
   }
   const mLike = pathname.match(/^\/api\/lamha\/posts\/([\w-]+)\/(like|comment)$/);
   if (mLike && req.method === 'POST') {
     const post = lamha.posts.find(p => p.id === mLike[1]);
-    if (!post) return sendJson(res, 404, { ok: false, error: 'المنشور مو موجود' });
+    if (!post || !lamhaCanSeePost(post, me)) return sendJson(res, 404, { ok: false, error: 'المنشور مو موجود' });
+    if (mLike[2] === 'comment' && post.handle !== me.handle) {
+      const author = lamha.users[usernameKey(post.handle)] || {};
+      const who = lamhaSettings(author).commentsWho;
+      if (post.commentsOff || who === 'off')
+        return sendJson(res, 403, { ok: false, error: 'صاحب المنشور قفل التعليقات' });
+      if (who === 'following' && !(author.following || []).includes(me.handle))
+        return sendJson(res, 403, { ok: false, error: 'التعليقات بس للناس اللي يتابعهم صاحب الحساب' });
+    }
     if (mLike[2] === 'like') {
       post.likes = post.likes || [];
       const i = post.likes.indexOf(me.handle);
@@ -572,6 +1330,7 @@ async function handleLamha(req, res, pathname) {
     const target = lamha.users[usernameKey(String(body.handle || '').replace(/^@/, ''))];
     if (!target) return sendJson(res, 404, { ok: false, error: 'الحساب مو موجود' });
     if (target.handle === me.handle) return sendJson(res, 400, { ok: false, error: 'هذا حسابك أنت' });
+    if (lamhaBlocked(me.handle, target.handle)) return sendJson(res, 403, { ok: false, error: 'في حظر بينك وبين هذا الحساب' });
     me.following = me.following || [];
     const i = me.following.indexOf(target.handle);
     if (i >= 0) me.following.splice(i, 1); else me.following.push(target.handle);
@@ -603,7 +1362,7 @@ const server = http.createServer(async (req, res) => {
     });
   } else if (pathname === '/health') {
     sendJson(res, 200, { ok: true, version: 'online-3', players: players.size,
-      accounts: Object.keys(accounts).length, lamhaUsers: Object.keys(lamha.users).length, lamhaPosts: lamha.posts.length, factionLeaders: factionLeaders(),
+      accounts: Object.keys(accounts).length, lamhaUsers: Object.keys(lamha.users).length, lamhaPosts: lamha.posts.length, lamhaLives: lamhaLiveList().length, lamhaMessages: true, lamhaGlobal: true, lamhaReposts: true, lamhaAccountSwitchLimit: 3, lamhaGoogle: true, lamhaGoogleConfigured: lamhaGoogleConfigured(), lamhaVideoMaxBytes: LAMHA_VIDEO_MAX_BYTES, lamhaMediaBudgetBytes: LAMHA_MEDIA_BUDGET_BYTES, factionLeaders: factionLeaders(),
       uptimeSec: Math.floor((Date.now() - SERVER_STARTED_AT) / 1000),
       memoryMB: Math.round(process.memoryUsage().rss / 1048576) });
   } else { res.writeHead(404); res.end('not found'); }
