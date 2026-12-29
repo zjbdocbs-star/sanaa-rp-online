@@ -288,9 +288,21 @@ input[type=range]{width:100%}
 .bubble{max-width:78%;padding:10px 13px;border-radius:18px;line-height:1.6;word-break:break-word;background:#1b262c;align-self:flex-start}
 .bubble.mine{background:linear-gradient(135deg,#00a88f,#00796b);align-self:flex-end;color:#fff}
 .bubble small{display:block;opacity:.65;font-size:11px;margin-top:3px}
-#chatForm{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #ffffff14}
-#chatForm input{flex:1}
-#chatSend{background:#e8324a;color:#fff;border-radius:12px;padding:0 20px;font-weight:1000}
+#chatForm{display:flex;gap:6px;align-items:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #ffffff14;background:#0b1114}
+#chatForm input{flex:1;min-width:0;border-radius:999px}
+.chatTool{flex:0 0 auto;width:42px;height:42px;border-radius:50%;background:#1b262c;color:#fff;font-size:20px;display:grid;place-items:center}
+.chatTool:active{background:#26363f}.chatTool.rec{background:#e8324a;animation:chatPulse 1s infinite}
+@keyframes chatPulse{50%{opacity:.55}}
+#chatSend{background:#e8324a;color:#fff;border-radius:999px;padding:0 16px;height:42px;font-weight:1000;display:none}
+#chatSend.show{display:block}
+#chatPreview{display:none;align-items:center;gap:10px;padding:8px 12px;background:#101a1f;border-top:1px solid #ffffff14}
+#chatPreview.show{display:flex}#chatPreview img{width:54px;height:54px;object-fit:cover;border-radius:10px}
+#chatPreview span{flex:1;color:var(--mut);font-size:13px}#chatPreview button{background:#26363f;color:#fff;border-radius:999px;padding:8px 14px;font-weight:900}
+#chatPlusMenu{display:none;gap:8px;padding:10px 12px;background:#101a1f;border-top:1px solid #ffffff14}
+#chatPlusMenu.show{display:flex}#chatPlusMenu button{flex:1;background:#1b262c;color:#fff;border-radius:14px;padding:12px 4px;font-weight:900}
+.bubble .chatImg{display:block;max-width:230px;width:100%;border-radius:14px;margin-bottom:4px;cursor:pointer}
+.bubble .chatImg.big{max-width:100%}
+.bubble audio{display:block;max-width:240px;margin-bottom:4px}
 .acctRow .followMini{flex:0 0 auto;background:#e8324a;color:#fff;border-radius:8px;padding:8px 16px;font-weight:1000}
 .acctRow .followMini.on{background:#2a343c;color:#cfe0e8}
 .pubRow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:right;padding:14px 2px;border-bottom:1px solid #ffffff14;font-weight:800}
@@ -556,6 +568,7 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
     <div class="setGroup">الدعم وحول التطبيق</div>
     <div class="setList">
       <button class="setRow" data-set="complaints"><span>📣 برنامج الشكاوى<small>قدّم شكوى على حساب أو منشور أو رسالة، مربوطة بالدعم والمساعدة</small></span><span>‹</span></button>
+      <button class="setRow" data-set="adminAI"><span>🛡 إدارة لمحة — رقابة ذكية<small>تراقب السبّ في البث والفيديو غير اللائق وانتهاك الخصوصية وتحظر تلقائيًا</small></span><span>‹</span></button>
       <button class="setRow" data-set="help"><span>🛟 الدعم والمساعدة<small>اكتب أي مشكلة، تصل لمساعد محمد ويرد عليك ويحسّنها</small></span><span>‹</span></button>
       <button class="setRow" data-set="privacyCenter"><span>🔐 مركز الخصوصية</span><span>‹</span></button>
       <button class="setRow" data-set="terms"><span>📄 الشروط والسياسات</span><span>‹</span></button>
@@ -572,7 +585,7 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
       <li>الخادم مجاني: ينام بعد نحو 15 دقيقة خمول وأول فتح ينتظر نحو دقيقة، وقرصه مؤقت فقد تُصفَّر الحسابات والمنشورات والبثوث عند إعادة تشغيله أو نشره. حد الفيديو في الخادم المحدّث 100 ميجا، والحي الآن قد يكون لسا 8 ميجا حتى يُرفع التحديث.</li>
       <li>البث المباشر صوت وصورة مباشرة بين الجوالات؛ الخادم المجاني يوصل التعريف فقط ولا يسجّل البث. قد ما يتصل في بعض الشبكات لأن خادم الترحيل بفلوس.</li>
     </ul></div>
-    <p style="color:var(--mut);text-align:center">لمحة 2.49.0 — لا حسابات وهمية ولا فيديوهات وهمية</p>
+    <p style="color:var(--mut);text-align:center">لمحة 2.55.0 — لا حسابات وهمية ولا فيديوهات وهمية</p>
   </section>
 
   <section id="chatWrap" aria-label="محادثة خاصة">
@@ -581,7 +594,18 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
       <span style="flex:1;min-width:0"><b id="chatName" style="display:block">محادثة</b><small id="chatHandle" style="color:var(--mut)"></small></span>
     </div>
     <div id="chatMsgs"></div>
-    <div id="chatForm"><input class="field" id="chatInput" maxlength="1000" placeholder="اكتب رسالة خاصة…" autocomplete="off"><button id="chatSend">إرسال</button></div>
+    <div id="chatPreview"><img id="chatPreviewImg" alt="الصورة المختارة"><span>الصورة جاهزة — اكتب معها كلامًا إن تبغى، ثم إرسال</span><button id="chatPreviewX" aria-label="إلغاء الصورة">✕</button></div>
+    <div id="chatPlusMenu"><button id="chatPlusImage">🖼️ صورة من جوالك</button><button id="chatPlusCamera">📷 التقاط صورة</button><button id="chatPlusVoice">🎙 رسالة صوتية</button></div>
+    <div id="chatForm">
+      <button class="chatTool" id="chatPlus" aria-label="المزيد">＋</button>
+      <button class="chatTool" id="chatImageBtn" aria-label="إرسال صورة">🖼️</button>
+      <button class="chatTool" id="chatCameraBtn" aria-label="التقاط صورة بالكاميرا">📷</button>
+      <input class="field" id="chatInput" maxlength="1000" placeholder="اكتب رسالة…" autocomplete="off">
+      <button class="chatTool" id="chatMic" aria-label="رسالة صوتية">🎙</button>
+      <button id="chatSend">إرسال</button>
+      <input type="file" id="chatImageFile" accept="image/*" hidden>
+      <input type="file" id="chatCameraFile" accept="image/*" capture="environment" hidden>
+    </div>
   </section>
   <nav id="nav">
     <button data-page="home" class="on"><span class="n">⌂</span>الرئيسية</button>
@@ -2933,7 +2957,7 @@ function bindSub(){
    instant route. No AI was added back (Mohammed removed it) and no
    fake auto-reply is shown. If the live server is still old/asleep,
    the report is kept on the phone and re-sent automatically. */
-const LAMHA_APP_VERSION="2.52.0";
+const LAMHA_APP_VERSION="2.54.0";
 const SUPPORT_CATEGORIES=["مشكلة في الحساب","مشكلة في النشر","مشكلة في الفيديو أو الصوت","مشكلة في البث","مشكلة في الرسائل","اقتراح تحسين","مشكلة ثانية"];
 function supportStatusLabel(st){
   return {received:"📥 وصل البلاغ",reviewing:"🔎 المساعد يراجعه ويحسّنه",
@@ -3056,6 +3080,24 @@ function openComplaintsApp(){
   if(window.LamhaNative&&LamhaNative.openExternal&&LamhaNative.openExternal("lamha-complaints://open"))return;
   toast("تطبيق شكاوى لمحة لسا مو مثبّت على جوالك، ثبّته وبيفتح من هنا. شكواك من هنا توصل لقائمة الدعم نفسها.");
 }
+/* Mohammed: AI moderation admin app, linked to this app. The server
+   watches live chat, comments, messages, captions and profiles and
+   auto-bans insults / inappropriate content / privacy violations;
+   this button opens Mohammed's admin app (lamha-admin://open). */
+function openAdminApp(){
+  if(window.LamhaNative&&LamhaNative.openExternal&&LamhaNative.openExternal("lamha-admin://open"))return;
+  toast("تطبيق إدارة لمحة لسا مو مثبّت على جوالك، ثبّته وبيفتح من هنا. الرقابة والحظر التلقائي يشتغلان على الخادم حتى بدونه.");
+}
+function openAdminAI(){
+  subOpen("🛡 إدارة لمحة — رقابة ذكية",`
+    <p style="line-height:1.9">إدارة لمحة مربوطة بهذا التطبيق وتراقب على الخادم: <b>السبّ والإهانة في البث المباشر</b> والتعليقات والرسائل، <b>الفيديو والمنشور غير اللائق</b> من وصفه ووسومه، و<b>انتهاك خصوصية الآخرين</b> مثل نشر رقم جوال أو بيانات خاصة، والتهديد.</p>
+    <p style="line-height:1.9">أي مخالفة تنحذف فورًا وينحظر الحساب <b>تلقائيًا</b>: أول مرة يوم، ثم أسبوع، ثم شهر، والمخالفة الخطيرة شهر وتكرارها حظر دائم. منشور يجمع 3 بلاغات ينخفى تلقائيًا بانتظار مراجعة الإدارة.</p>
+    <p style="line-height:1.9">بصراحة: الخادم المجاني ما يقدر يشوف داخل إطارات البث المباشر (الصورة تنتقل بين الجوالات مباشرة ولا تنحفظ) ولا داخل إطارات الفيديو المرفوع؛ الرقابة تقرأ النصوص والوصف والبلاغات، وتطبيق الإدارة يعرض الفيديوهات والبثوث لمحمد ليحظر أو يحذف بضغطة.</p>
+    <button class="primary" id="adminAppOpen">📱 افتح تطبيق إدارة لمحة</button>
+    <button class="ghost" id="adminComplaints">📣 برنامج الشكاوى والاعتراض على حظر</button>`);
+  $("#adminAppOpen").onclick=()=>openAdminApp();
+  $("#adminComplaints").onclick=()=>openComplaints();
+}
 async function openComplaints(){
   subOpen("📣 برنامج الشكاوى","أجهّز شكاواك…");
   await flushSupportPending();
@@ -3090,14 +3132,12 @@ async function openComplaints(){
     <button class="primary" id="complaintSend">📣 أرسل الشكوى لمساعد محمد</button>
     <div style="height:8px"></div>
     <button class="ghost" id="complaintSupport">🛟 الدعم والمساعدة</button>
-    <button class="ghost" id="complaintApp">📱 افتح تطبيق شكاوى لمحة</button>
     <button class="ghost" id="complaintRefresh">🔄 حدّث شكاواي وردود الدعم</button>
     <h3 style="text-align:right">شكاواي وردود المساعد</h3>
     ${all.length?all.map(ticketHTML).join(""):`<div class="empty">لسا ما قدّمت أي شكوى. اكتب شكواك فوق واضغط إرسال.</div>`}`);
   const byId={};all.forEach(t=>byId[t.id||""]=t);
   $$("#subBody [data-complaint-share]").forEach(b=>b.onclick=()=>shareSupportReport(byId[b.dataset.complaintShare]||{}));
   $("#complaintSupport").onclick=()=>openSupport();
-  $("#complaintApp").onclick=()=>openComplaintsApp();
   $("#complaintRefresh").onclick=()=>openComplaints();
   $("#complaintSend").onclick=async()=>{
     const complaintType=$("#complaintType").value;
@@ -3114,7 +3154,7 @@ async function openComplaints(){
     const btn=$("#complaintSend");btn.disabled=true;btn.textContent="جارٍ إرسال الشكوى…";
     try{
       const d=await api("/api/lamha/support",{keepAuth:true,method:"POST",body:JSON.stringify(payload)});
-      toast("وصلت شكواك لمساعد محمد ✓ رقمها "+d.ticket.id);
+      toast("وصلت شكواك ✓ رقمها "+d.ticket.id+" — بتجي محمد تلقائيًا في تطبيق الشكاوى");
       await openComplaints();
       shareSupportReport(d.ticket);
     }catch(e){
@@ -3135,6 +3175,7 @@ async function openSetting(name){
   if(name==="live"){openLive();return}
   if(name==="help"){openSupport();return}
   if(name==="complaints"){openComplaints();return}
+  if(name==="adminAI"){openAdminAI();return}
   if(name==="managePosts"){
     if(needAuth())return;
     subOpen("🎬 إدارة المنشورات", uploads.length?uploads.map(p=>`
@@ -3978,8 +4019,8 @@ async function renderDMs(){
 }
 function renderChatMsgs(msgs){
   const box=$("#chatMsgs");
-  box.innerHTML=msgs.length?msgs.map(m=>`<div class="bubble ${serverMe&&m.from===serverMe.handle?"mine":""}">${esc(m.text)}<small>${dmTime(m.at)}${serverMe&&m.from===serverMe.handle?(m.read?" · قُرئت ✓✓":" · أُرسلت ✓"):""}</small></div>`).join("")
-    :`<div class="empty">لسا ما في رسائل بينكم. اكتب أول رسالة تحت 👇</div>`;
+  box.innerHTML=msgs.length?msgs.map(m=>`<div class="bubble ${serverMe&&m.from===serverMe.handle?"mine":""}">${m.image?`<img class="chatImg" src="${m.image}" alt="صورة مرسلة" onclick="this.classList.toggle('big')">`:""}${m.audio?`<audio controls src="${m.audio}"></audio>`:""}${esc(m.text||"")}<small>${dmTime(m.at)}${serverMe&&m.from===serverMe.handle?(m.read?" · قُرئت ✓✓":" · أُرسلت ✓"):""}</small></div>`).join("")
+    :`<div class="empty">لسا ما في رسائل بينكم. اكتب أول رسالة تحت، أو أرسل صورة 🖼️</div>`;
   box.scrollTop=box.scrollHeight;
 }
 async function loadChat(){
@@ -4001,12 +4042,55 @@ async function openChat(handle){
 }
 function closeChat(){$("#chatWrap").classList.remove("open");clearInterval(chatTimer);chatWith=null;renderDMs()}
 $("#chatBack").onclick=closeChat;
+let chatImageData="",chatRecorder=null,chatRecChunks=[],chatRecStream=null;
+function chatSendToggle(){$("#chatSend").classList.toggle("show",!!($("#chatInput").value.trim()||chatImageData));
+  $("#chatMic").style.display=$("#chatInput").value.trim()||chatImageData?"none":""}
+$("#chatInput").addEventListener("input",chatSendToggle);
+async function pickChatImage(file){
+  if(!file)return;
+  if(!file.type.startsWith("image"))return toast("اختر صورة");
+  chatImageData=await shrinkImage(file);
+  if(chatImageData.length>2200000)return toast("الصورة كبيرة على الخادم المجاني، اختر صورة أصغر");
+  $("#chatPreviewImg").src=chatImageData;$("#chatPreview").classList.add("show");
+  $("#chatPlusMenu").classList.remove("show");chatSendToggle();$("#chatInput").focus();
+}
+$("#chatImageBtn").onclick=()=>$("#chatImageFile").click();
+$("#chatCameraBtn").onclick=()=>$("#chatCameraFile").click();
+$("#chatImageFile").onchange=e=>{pickChatImage(e.target.files[0]);e.target.value=""};
+$("#chatCameraFile").onchange=e=>{pickChatImage(e.target.files[0]);e.target.value=""};
+$("#chatPreviewX").onclick=()=>{chatImageData="";$("#chatPreview").classList.remove("show");chatSendToggle()};
+$("#chatPlus").onclick=()=>$("#chatPlusMenu").classList.toggle("show");
+$("#chatPlusImage").onclick=()=>$("#chatImageFile").click();
+$("#chatPlusCamera").onclick=()=>$("#chatCameraFile").click();
+$("#chatPlusVoice").onclick=()=>{$("#chatPlusMenu").classList.remove("show");toggleChatVoice()};
+async function toggleChatVoice(){
+  if(chatRecorder&&chatRecorder.state==="recording"){chatRecorder.stop();return}
+  if(!navigator.mediaDevices||!window.MediaRecorder)return toast("جوالك ما يدعم التسجيل الصوتي هنا");
+  try{
+    chatRecStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    chatRecChunks=[];chatRecorder=new MediaRecorder(chatRecStream);
+    chatRecorder.ondataavailable=e=>{if(e.data.size)chatRecChunks.push(e.data)};
+    chatRecorder.onstop=async()=>{
+      $("#chatMic").classList.remove("rec");$("#chatMic").textContent="🎙";
+      chatRecStream.getTracks().forEach(tr=>tr.stop());
+      const blob=new Blob(chatRecChunks,{type:chatRecorder.mimeType||"audio/webm"});
+      if(blob.size>1000000)return toast("الرسالة الصوتية طويلة على الخادم المجاني، سجّل أقصر");
+      const audio=await fileToDataURL(blob);
+      try{await api("/api/lamha/messages",{method:"POST",body:JSON.stringify({to:chatWith,text:"",audio})});await loadChat()}
+      catch(e){toast(e.status===404?"الخادم الحي لسا قديم، إرسال الصوت يشتغل أول ما يتحدث":e.message)}
+    };
+    chatRecorder.start();$("#chatMic").classList.add("rec");$("#chatMic").textContent="⏹";
+    toast("يسجّل… اضغط الميكروفون مرة ثانية للإرسال");
+    setTimeout(()=>{if(chatRecorder&&chatRecorder.state==="recording")chatRecorder.stop()},60000);
+  }catch(e){toast("ما قدرنا نفتح الميكروفون — اسمح للمحة بالميكروفون من إعدادات الجوال")}
+}
+$("#chatMic").onclick=toggleChatVoice;
 async function sendChat(){
-  const v=$("#chatInput").value.trim();if(!v||!chatWith)return;
+  const v=$("#chatInput").value.trim();if((!v&&!chatImageData)||!chatWith)return;
   $("#chatSend").disabled=true;
-  try{await api("/api/lamha/messages",{method:"POST",body:JSON.stringify({to:chatWith,text:v})});
-    $("#chatInput").value="";await loadChat();
-  }catch(e){toast(e.status===404?"الخادم الحي لسا قديم، الرسائل الخاصة تشتغل أول ما يتحدث":e.message)}
+  try{await api("/api/lamha/messages",{method:"POST",body:JSON.stringify({to:chatWith,text:v,image:chatImageData})});
+    $("#chatInput").value="";chatImageData="";$("#chatPreview").classList.remove("show");chatSendToggle();await loadChat();
+  }catch(e){toast(e.status===404?"الخادم الحي لسا قديم، إرسال الصورة يشتغل أول ما يتحدث":e.message)}
   $("#chatSend").disabled=false;
 }
 $("#chatSend").onclick=sendChat;
