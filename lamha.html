@@ -98,10 +98,11 @@ button{border:0;background:none;cursor:pointer}
 .tile video.tileVideo.frameReady{opacity:1}
 .tile img.tileCover{z-index:1}
 .tile .tileShade{position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,#0005 0,transparent 30%,transparent 58%,#000d 100%);pointer-events:none}
-.tile .tileTitle{position:absolute;z-index:3;right:7px;left:7px;bottom:27px;color:#fff;font-weight:1000;font-size:12.5px;line-height:1.45;text-shadow:0 2px 8px #000;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;pointer-events:none}
-.tile .tileViews{position:absolute;z-index:3;left:7px;bottom:6px;color:#fff;font-weight:1000;font-size:12.5px;text-shadow:0 1px 7px #000;direction:ltr;pointer-events:none}
-.tile .tileViews i{font-style:normal;font-size:11px;margin-inline-start:2px}
+.tile .tileTitle{position:absolute;z-index:3;right:7px;left:7px;bottom:30px;color:#fff;font-weight:1000;font-size:12.5px;line-height:1.45;text-shadow:0 2px 8px #000;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;pointer-events:none}
+.tile .tileViews{position:absolute;z-index:4;left:8px;bottom:7px;display:flex;align-items:center;gap:4px;color:#fff;font-weight:1000;font-size:15px;line-height:1;text-shadow:0 2px 8px #000,0 0 3px #000;direction:ltr;pointer-events:none}
+.tile .tileViews i{font-style:normal;font-size:13px;line-height:1;filter:drop-shadow(0 1px 4px #000)}
 .tile .tileLikes{position:absolute;z-index:3;right:7px;bottom:6px;color:#fff;font-weight:900;font-size:11.5px;text-shadow:0 1px 7px #000;pointer-events:none}
+.post .viewCount{display:flex;align-items:center;gap:5px;width:max-content;margin-top:5px;color:#fff;font-weight:1000;font-size:13px;text-shadow:0 2px 8px #000;direction:ltr}.post .viewCount i{font-style:normal;font-size:12px}.post .viewCount span{direction:rtl;font-size:12px}
 .tile small{position:absolute;right:6px;left:6px;bottom:6px;font-weight:800;font-size:11px;text-shadow:0 2px 7px #000;line-height:1.35}
 .empty{text-align:center;color:var(--mut);padding:56px 22px;line-height:1.9}
 .empty .big{font-size:58px}
@@ -127,7 +128,7 @@ button{border:0;background:none;cursor:pointer}
 #editAvatarPrev{width:84px;height:84px;border-radius:50%;object-fit:cover;object-position:center 20%;display:none;margin:2px auto 10px;border:3px solid var(--teal)}
 .profileTop h2{margin:0;font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .profileTop p{color:#5b6770;margin:2px 0 0;font-size:14px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin:16px 4px 6px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;margin:16px 4px 6px}
 .stats b{font-size:19px;display:block}.stats span{color:#5b6770;font-size:12.5px}
 .bio{text-align:center;line-height:1.75;margin:10px 8px 4px;font-size:14.5px;white-space:pre-line;word-break:break-word}
 .bio.emptyBio{color:#8a959d}
@@ -266,8 +267,28 @@ input[type=range]{width:100%}
 #settingsPage .setHead h1{font-size:19px;text-align:center;flex:1}
 #settingsPage .setHead button{background:#f1f1f3;color:#161823}
 #settingsPage .setGroup{color:#8a8b91;font-size:12px;margin:16px 16px 6px}
-#settingsPage .setList,#settingsPage .setCard{background:#fff;border:0;border-radius:0;margin:0;padding:2px 16px}
-#settingsPage .setCard{margin:14px 0;line-height:1.85}
+#settingsPage .setList,#settingsPage .setCard{background:#fff;border:0;border-radius:14px;margin:0 10px;padding:2px 16px;box-shadow:0 1px 3px #0000000d}
+#settingsPage .setCard{margin:14px 10px;line-height:1.85}
+#settingsPage .setHead h1{font-size:21px;font-weight:1000}
+/* settings sub-pages white like the video, Lamha identity (no copied assets) */
+#subWrap .sheet{background:#f2f2f3;color:#161823}
+#subWrap .setRow{color:#161823;border-bottom:1px solid #e8e8ec}
+#subWrap .setRow small{color:#8a8b91}
+#subWrap .field{background:#fff;color:#161823;border:1px solid #dddde2}
+#subWrap .ghost{background:#fff;color:#161823;border:1px solid #e2e2e7}
+#subWrap .chipRow button{background:#fff;color:#161823;border:1px solid #e2e2e7}
+#subWrap .chipRow button.on{background:var(--teal);color:#03211c;border-color:var(--teal)}
+#subWrap .empty{color:#8a8b91}
+#subWrap .setState.off{background:#e8e8ec;color:#55565e}
+.anaTabs{display:flex;gap:18px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid #e2e2e7;margin-bottom:10px}
+.anaTabs button{padding:10px 2px;font-weight:900;color:#8a8b91;white-space:nowrap}
+.anaTabs button.on{color:#161823;border-bottom:3px solid var(--teal)}
+.usageBars{display:flex;align-items:flex-end;gap:10px;height:110px;padding:10px 4px 0}
+.usageBars div{flex:1;text-align:center;font-size:11px;color:#8a8b91}
+.usageBars i{display:block;margin:0 auto 6px;width:70%;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,var(--teal),#ffb52e);min-height:4px}
+.setIcon{display:inline-grid;place-items:center;width:26px;height:26px;margin-inline-end:10px;vertical-align:-7px;color:#161823}
+.setIcon svg{width:22px;height:22px}
+#profileMenuBtn{position:absolute;z-index:3;top:calc(8px + env(safe-area-inset-top));left:62px;width:42px;height:42px;border-radius:50%;background:#000a;color:#fff;font-size:20px;display:grid;place-items:center}
 #settingsPage .setRow{color:#161823;border-bottom:1px solid #f0f0f2;padding:15px 0;font-weight:600;font-size:15.5px}
 #settingsPage .setRow small{color:#8a8b91}
 #settingsPage .setCard ul{color:#333}
@@ -327,6 +348,85 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
 .liveStage video{width:100%;height:52vh;object-fit:cover;display:block;background:#000}
 .liveStage video.mirror{transform:scaleX(-1)}
 #liveRoom .liveStage video{height:56vh}
+/* Mohammed 2026-12-30: live exactly like his photo/video, Lamha identity:
+   full-screen camera, welcome+guidelines overlay, host chip, notifying
+   line, bottom icon toolbar; setup screen with the video's icon grid */
+#liveHome .liveStage{height:100dvh;min-height:100dvh}
+#liveHome .liveStage video{height:100dvh}
+.liveSetupBottom{position:absolute;right:0;left:0;bottom:0;z-index:4;padding:0 14px calc(10px + var(--safeB));background:linear-gradient(transparent,#000c 30%)}
+.liveIconGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:12px}
+.liveIconGrid button{color:#fff;font-size:12px;font-weight:900;text-shadow:0 1px 8px #000;padding:6px 1px}
+.liveIconGrid button svg{width:27px;height:27px;display:block;margin:0 auto 3px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 4px #000)}
+.liveIconGrid button.off{opacity:.5}
+.liveTitleBar{display:flex;align-items:center;gap:10px;background:#0009;border-radius:14px;padding:8px 12px;margin-bottom:12px}
+.liveTitleBar .avatar{width:38px;height:38px;font-size:17px;flex:0 0 auto}
+.liveTitleBar input{flex:1;background:none;border:0;color:#fff;font-size:16px;font-weight:800;min-width:0}
+.liveTitleBar input::placeholder{color:#fffc}
+#liveGoalBtn{color:#fff;font-weight:1000;font-size:14px;white-space:nowrap}
+#startLiveBtn{width:100%;background:#e8324a;color:#fff;font-size:19px;font-weight:1000;padding:16px;border-radius:99px}
+.liveModes{display:flex;justify-content:space-around;margin-top:14px;color:#fff;font-weight:900;font-size:14.5px;text-shadow:0 1px 8px #000}
+.liveModes button{color:#fffc;padding:4px 2px}.liveModes button.on{color:#fff;border-bottom:3px solid #00c2a8}
+.liveTabs{display:flex;justify-content:center;gap:34px;background:#000;color:#fffc;font-weight:1000;font-size:16px;padding:12px 0 calc(10px + var(--safeB))}
+.liveTabs button{color:#fffc}.liveTabs button.on{color:#fff}
+#liveRoom{position:relative;height:100dvh;background:#000;overflow:hidden}
+#liveRoom .liveStage{position:absolute;inset:0;min-height:0}
+#liveRoom .liveStage video{width:100%;height:100%;object-fit:cover}
+.liveShade{position:absolute;right:0;left:0;bottom:0;height:52%;background:linear-gradient(transparent,#000b);z-index:2;pointer-events:none}
+#liveGuests{position:absolute;top:calc(58px + var(--safeT));right:8px;left:8px;z-index:5;display:none}
+#liveGuests.grid{display:block}
+.guestGridTop{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.guestGridRow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.guestTile{position:relative;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:#1c2129;border:1px solid #fff3}
+.guestGridRow .guestTile{aspect-ratio:1/1.18}
+.guestTile.hostTile{border-color:#ffb52e88}
+.emptySeat{display:grid;place-items:center;align-content:center;gap:2px;background:#2a2f38e8;color:#fff;font-weight:1000}
+.emptySeat .plus{font-size:30px;line-height:1;font-weight:400}
+.guestGridRow .emptySeat .plus{font-size:22px}
+.emptySeat small{font-size:12px;font-weight:900}
+.guestQueueSheet{position:absolute;right:0;left:0;bottom:0;z-index:7;background:#fff;color:#111;border-radius:22px 22px 0 0;padding:18px 18px calc(18px + var(--safeB));text-align:center}
+.guestQueueSheet .qAvatars{display:flex;justify-content:center;gap:14px;margin:4px 0 10px}
+.guestQueueSheet .qAvatars .avatar{width:62px;height:62px;font-size:26px}
+.guestQueueSheet h4{margin:0 0 6px;font-size:19px}
+.guestQueueSheet p{margin:0 0 14px;color:#555;line-height:1.8;font-size:14.5px}
+.guestQueueSheet .qBtn{width:100%;background:#f1f1f4;color:#111;font-weight:1000;border-radius:12px;padding:14px;margin-top:8px;font-size:15.5px}
+.guestQueueSheet .qCancel{position:absolute;top:12px;inset-inline-start:14px;color:#555;font-weight:900;font-size:13.5px}
+.guestTile video{width:100%;height:100%;object-fit:cover;display:block}
+.guestTile .gName{position:absolute;right:0;left:0;bottom:0;background:#000a;color:#fff;font-size:11.5px;font-weight:900;padding:3px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.guestTile .gKick{position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:#e8324a;color:#fff;font-weight:1000}
+.liveOverlay{position:absolute;right:0;left:0;bottom:0;z-index:4;color:#fff}
+.liveOverlayIn{padding:0 14px 8px}
+#liveChat{max-height:17vh;overflow-y:auto;line-height:1.65;font-size:14.5px;text-shadow:0 1px 6px #000;margin-bottom:8px}
+#liveChat b{color:#ffd98a}
+.liveWelcome{font-size:14.5px;line-height:1.75;font-weight:700;text-shadow:0 1px 6px #000;margin-bottom:8px}
+.liveHostChip{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-weight:1000;text-shadow:0 1px 6px #000}
+.liveHostChip .avatar{width:36px;height:36px;font-size:16px}
+.liveHostChip .hostTag{background:#000a;border-radius:6px;padding:2px 8px;font-size:12px}
+.liveNotify{font-size:14px;font-weight:800;text-shadow:0 1px 6px #000;margin-bottom:10px;display:flex;align-items:center;gap:7px}
+.liveNotify .lamhaMark{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,#00c2a8,#ffb52e);display:grid;place-items:center;font-weight:1000;color:#fff;flex:0 0 auto}
+#liveRoom .commentRow{display:flex;gap:8px;margin-bottom:10px}
+#liveRoom .commentRow input{flex:1;background:#0009;border:1px solid #fff4;border-radius:99px;color:#fff;padding:11px 16px;font-size:15px;min-width:0}
+#liveRoom .commentRow input::placeholder{color:#fffc}
+#liveChatSend{background:#00c2a8;color:#fff;font-weight:1000;border-radius:99px;padding:0 20px}
+.liveBar{display:flex;align-items:center;gap:14px;background:#000;padding:10px 16px calc(12px + var(--safeB))}
+.liveBar .sp{flex:1}
+.liveBar button{width:46px;height:46px;border-radius:50%;background:#23262b;display:grid;place-items:center;position:relative;flex:0 0 auto}
+.liveBar button svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.liveBar button .bdg{position:absolute;top:-4px;inset-inline-end:-4px;background:#e8324a;color:#fff;border-radius:99px;font-size:11px;font-weight:1000;padding:1px 6px}
+.livePanel{position:absolute;right:12px;left:12px;bottom:calc(84px + var(--safeB));z-index:6;background:#14181de8;border-radius:18px;padding:14px;color:#fff;max-height:52dvh;overflow-y:auto}
+.livePanel h4{margin:0 0 10px;font-size:16px}
+.livePanel .pRow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #fff2}
+.livePanel .pRow .avatar{width:40px;height:40px;font-size:17px;flex:0 0 auto}
+.livePanel .pRow b{flex:1;min-width:0}
+.livePanel .pBtn{background:#e8324a;color:#fff;font-weight:1000;border-radius:99px;padding:8px 16px;flex:0 0 auto}
+.livePanel .pBtn.alt{background:#2a343c}
+.liveFxRow{display:flex;gap:8px;flex-wrap:wrap}
+.liveFxRow button{background:#2a343c;color:#fff;font-weight:900;border-radius:99px;padding:9px 15px}
+.liveFxRow button.on{background:#00c2a8}
+#liveInviteBar{position:absolute;top:calc(64px + var(--safeT));right:12px;left:12px;z-index:7;background:#14181df0;border-radius:16px;padding:14px;color:#fff;font-weight:900;line-height:1.8}
+#liveInviteBar .row{display:flex;gap:10px;margin-top:10px}
+#liveInviteBar button{flex:1;padding:12px;border-radius:12px;font-weight:1000;background:#2a343c;color:#fff}
+#liveInviteBar #liveInviteYes{background:#e8324a}
+#endConfirm{position:absolute;right:12px;left:12px;bottom:calc(84px + var(--safeB));z-index:8}
 .liveStage .stageMsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:linear-gradient(160deg,#063f38,#00c2a8 55%,#ffb52e);font-weight:1000;line-height:1.9}
 .liveTop{position:absolute;top:calc(10px + var(--safeT));right:12px;left:12px;display:flex;justify-content:space-between;align-items:center;z-index:3}
 .liveTop .xBtn{width:40px;height:40px;border-radius:50%;background:#000a;color:#fff;font-size:19px}
@@ -411,6 +511,8 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
 #profilePage .stats>div+div{border-inline-start:1px solid #ffffff1a}
 #profilePage .stats b{color:#fff;font-size:20px}
 #profilePage .stats span{color:#9fb3c0}
+#friendsStrip{margin:10px 0 2px;color:#cfe0e8;font-size:13px;line-height:1.7}
+#friendsStrip .friendChip{display:inline-block;margin:3px 2px;padding:5px 11px;border-radius:99px;background:#00c2a826;border:1px solid #00c2a866;color:#bff5ea;font-weight:900;cursor:pointer}
 #profilePage .bio{color:#dbe7ec;text-align:right;margin:12px 2px 2px}
 #profilePage .bio.emptyBio{color:#7d93a1}
 #profilePage .pills button{background:#ffffff14;color:#eef6f8;border:1px solid #ffffff22}
@@ -472,6 +574,7 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
       <div class="coverBrand"><img class="brandImg" src="data:image/webp;base64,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" alt="علامة لمحة"><span><b>لم</b>ح<span>ة</span></span></div>
       <button id="profileBack" aria-label="رجوع">‹</button>
       <button id="settingsGear" aria-label="الإعدادات والخصوصية">⚙️</button>
+      <button id="profileMenuBtn" aria-label="قائمة أدواتي">☰</button>
       <button id="switchAccountBtn" aria-label="تبديل الحساب">🔁 تبديل الحساب</button>
       <div class="coverName" id="coverName">زائر</div>
       <button id="coverPickBtn">🖼️ غيّر الغلاف</button>
@@ -483,18 +586,19 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
       </div>
       <div class="stats">
         <div><b id="stFollowing">0</b><span>أتابع</span></div>
+        <div><b id="stFriends">0</b><span>🤝 أصدقاء</span></div>
         <div><b id="stFollowers">0</b><span>متابعون</span></div>
-        <div><b id="stLikes">0</b><span>تسجيلات الإعجاب</span></div>
+        <div><b id="stLikes">0</b><span>الإعجاب</span></div>
       </div>
       <p class="bio emptyBio" id="myBio">لا حسابات وهمية هنا: الأرقام حقيقية من الخادم.</p>
-      <div id="profileBadges"></div>
+      <div id="profileBadges"></div><div id="friendsStrip"></div>
       <div class="pills" id="profilePills">
         <button class="main" id="editProfileBtn">✏️ تعديل الملف وصورتي</button>
         <button id="followProfileBtn" hidden>متابعة</button><button id="messageProfileBtn" hidden>💬 مراسلة</button>
         <button id="shareProfileBtn">مشاركة الحساب</button>
       </div>
       <div class="pills more" id="profileMore">
-        <button id="closeFriendBtn" hidden>⭐ مقرب</button><button id="blockBtn" hidden>🚫 حظر</button>
+        <button id="closeFriendBtn" hidden>⭐ مقرب</button><button id="muteBtn" hidden>🔇 كتم</button><button id="blockBtn" hidden>🚫 حظر</button>
       </div>
       <div class="ptabs" id="ptabs">
         <button data-ptab="posts" class="on" aria-label="المنشورات" title="المنشورات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><path d="M2.5 20.5 5 23l2.5-2.5" transform="translate(0,-2)"/></svg><small>منشورات</small></button>
@@ -519,7 +623,7 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
     <div class="setList">
       <button class="setRow" data-set="managePosts"><span>🎬 إدارة المنشورات<small>ظهور المنشور والتعليقات وتعديل الفيديو وحذفه</small></span><span>‹</span></button>
       <button class="setRow" data-set="contentPrefs"><span>🎯 تفضيلات المحتوى</span><span>‹</span></button>
-      <button class="setRow" data-set="live"><span>🔴 LIVE — البث المباشر<small>افتح بثك بكاميرا جوالك ويراه الناس</small></span><span>‹</span></button>
+      <button class="setRow" data-set="liveSettings"><span>🔴 LIVE — البث المباشر<small>افتح بثك بكاميرا جوالك ويراه الناس</small></span><span>‹</span></button>
       <button class="setRow" data-set="notifications"><span>🔔 الإشعارات</span><span>‹</span></button>
       <button class="setRow" data-set="wellbeing"><span>⏳ الوقت والرفاهية</span><span>‹</span></button>
       <button class="setRow" data-set="family"><span>👨‍👩‍👧 ربط الحسابات للعائلة</span><span>‹</span></button>
@@ -585,7 +689,7 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
       <li>الخادم مجاني: ينام بعد نحو 15 دقيقة خمول وأول فتح ينتظر نحو دقيقة، وقرصه مؤقت فقد تُصفَّر الحسابات والمنشورات والبثوث عند إعادة تشغيله أو نشره. حد الفيديو في الخادم المحدّث 100 ميجا، والحي الآن قد يكون لسا 8 ميجا حتى يُرفع التحديث.</li>
       <li>البث المباشر صوت وصورة مباشرة بين الجوالات؛ الخادم المجاني يوصل التعريف فقط ولا يسجّل البث. قد ما يتصل في بعض الشبكات لأن خادم الترحيل بفلوس.</li>
     </ul></div>
-    <p style="color:var(--mut);text-align:center">لمحة 2.55.0 — لا حسابات وهمية ولا فيديوهات وهمية</p>
+    <p style="color:var(--mut);text-align:center">لمحة 2.59.0 — لا حسابات وهمية ولا فيديوهات وهمية</p>
   </section>
 
   <section id="chatWrap" aria-label="محادثة خاصة">
@@ -807,24 +911,40 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
           <video id="livePreview" playsinline autoplay muted></video>
           <div class="stageMsg" id="livePreviewMsg"><div>🔴 بث مباشر<br><span style="font-weight:700">كاميرا جوالك وصوتك، مباشرة للناس</span><br><button class="primary" id="openCamBtn" style="width:auto;padding:11px 22px;margin-top:12px">📷 افتح الكاميرا</button><div id="liveCamErr" style="margin-top:10px;font-size:13px;line-height:1.8;color:#ffe1a8"></div></div></div>
           <div class="liveTop"><span class="camChip" id="liveCamLabel">الكاميرا الأمامية</span><button class="xBtn" id="liveCloseBtn" aria-label="إغلاق">✕</button></div>
-          <div class="liveTools">
-            <button id="flipCamBtn"><span class="ic">🔄</span>قلب الكاميرا</button>
-            <button id="liveMicBtn"><span class="ic">🎙</span><span id="liveMicLabel">الميكروفون</span></button>
-            <button id="liveCamBtn"><span class="ic">📷</span><span id="liveCamStateLabel">الكاميرا</span></button>
-            <button id="liveVisBtn"><span class="ic">👁</span><span id="liveVisLabel">عام</span></button>
-            <button id="liveComBtn"><span class="ic">💬</span><span id="liveComLabel">التعليقات</span></button>
+          <div class="liveSetupBottom">
+            <div class="liveIconGrid">
+              <button id="flipCamBtn"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v4h-4"/></svg>قلب</button>
+              <button id="liveBeautyBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.4-3.4 4-5 7-5s5.6 1.6 7 5M18.5 3.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg>تجميل</button>
+              <button id="liveFxBtn"><svg viewBox="0 0 24 24"><path d="M11 4l1.2 4.3L16.5 9.5l-4.3 1.2L11 15l-1.2-4.3L5.5 9.5l4.3-1.2zM18 14l.8 2.7 2.7.8-2.7.8L18 21l-.8-2.7-2.7-.8 2.7-.8z"/></svg>المؤثرات</button>
+              <button id="liveSetupSettingsBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>الإعدادات</button>
+              <button id="liveSupportBtn"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/></svg>الدعم</button>
+              <button id="liveFansBtn"><svg viewBox="0 0 24 24"><path d="M12 20.5S4 15.6 4 9.9A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.9c0 5.7-8 10.6-8 10.6z"/></svg>مجتمع المعجبين</button>
+              <button id="liveInteractBtn"><svg viewBox="0 0 24 24"><path d="M4 5h13v9H8l-4 3.5z"/><path d="M14.5 10.5h5.5v7l-3-2.5h-2.5"/></svg>التفاعل</button>
+              <button id="liveShareSetupBtn"><svg viewBox="0 0 24 24"><path d="M13 4l7 7-7 7v-4C7 14 4.5 16 3 19c0-7 3.5-11 10-11z"/></svg>مشاركة</button>
+              <button id="livePromoBtn"><svg viewBox="0 0 24 24"><path d="M12 3c1 3.5-3.5 5-3.5 9a3.6 3.6 0 0 0 7 0c0-1.6-.8-2.6-1.6-3.8C15.6 10 17.5 11.6 17.5 15a5.5 5.5 0 0 1-11 0C6.5 9 11 7 12 3z"/></svg>الترويج</button>
+              <button id="liveMicBtn">🎙<span id="liveMicLabel" style="display:block">الميكروفون</span></button>
+            </div>
+            <div class="liveFxRow" id="liveFxRow" hidden style="margin-bottom:12px"></div>
+            <div class="liveTitleBar"><span class="avatar" id="liveSetupAvatar" style="background:linear-gradient(135deg,#00c2a8,#ffb52e)">ل</span>
+              <input id="liveTitle" maxlength="80" placeholder="إضافة عنوان">
+              <button id="liveGoalBtn">◎ هدف البث</button></div>
+            <button id="startLiveBtn">بدء LIVE</button>
+            <div class="liveModes">
+              <button id="liveModeVoice">🎙 دردشة صوتية</button>
+              <button class="on">📹 الكاميرا الخاصة بالجهاز</button>
+              <button id="liveModeStudio">🖥 استوديو LIVE</button>
+            </div>
           </div>
         </div>
+        <div class="liveTabs"><button class="on">LIVE</button><button id="liveTabCam">الكاميرا</button><button id="liveTabCreate">الإبداع</button></div>
         <div class="liveBody">
-        <label>إضافة عنوان</label>
-        <input class="field" id="liveTitle" maxlength="80" placeholder="اكتب عنوان بثك… مثال: بث من صنعاء">
         <label>موضوع البث</label>
         <div class="topicChips" id="liveTopics"><button class="on">عام</button><button>صنعاء</button><button>ألعاب</button><button>موسيقى</button><button>دردشة</button><button>رياضة</button></div>
         <div class="pubRow"><span>👁 من يقدر يشوف بثي</span>
           <select class="field" id="liveVisibility"><option value="public">🌍 عام</option><option value="followers">👥 اللي يتابعوني</option><option value="close">⭐ المقربون بس</option></select></div>
         <div class="pubRow"><span>💬 السماح بتعليقات البث</span><button class="switch on" id="liveAllowComments" aria-label="السماح بتعليقات البث"></button></div>
-        <button class="primary" id="startLiveBtn" style="background:#e8324a;color:#fff;font-size:18px;padding:16px">بدء LIVE 🔴</button>
-        <p style="color:var(--mut);line-height:1.8;font-size:13px">يحتاج إذن الكاميرا والميكروفون وحسابك الحقيقي. البث مباشر بين الجوالات ولا ينحفظ. الخادم المجاني ينام بعد خمول، وقد ما يتصل البث في بعض الشبكات.</p>
+        <div class="pubRow"><span>📷 الكاميرا</span><button class="ghost" id="liveCamBtn" style="width:auto;padding:9px 16px"><span id="liveCamStateLabel">الكاميرا</span></button></div>
+        <p style="color:var(--mut);line-height:1.8;font-size:13px">يحتاج إذن الكاميرا والميكروفون وحسابك الحقيقي. البث مباشر بين الجوالات ولا ينحفظ، وتقدر تطلّع ناسًا حقيقيين معك في البث. الخادم المجاني ينام بعد خمول، وقد ما يتصل البث في بعض الشبكات.</p>
         <h3 style="text-align:right">بثوث حية الآن</h3>
         <div id="liveList"><div class="empty">لسا ما في بث حي. افتح بثك ويراه الناس.</div></div>
         </div>
@@ -832,22 +952,41 @@ html[dir=rtl] .switch.on::after{transform:translateX(-22px)}
       <div id="liveRoom" hidden>
         <div class="liveStage">
           <video id="liveVideo" playsinline autoplay></video>
-          <div class="liveTop"><span class="liveBadge">LIVE</span><span class="camChip" id="liveRoomCamLabel">الكاميرا الأمامية</span></div>
-          <div class="liveTools" id="liveHostTools" style="grid-template-columns:repeat(3,1fr)">
-            <button id="flipCamBtn2"><span class="ic">🔄</span>قلب الكاميرا</button>
-            <button id="liveMicBtn2"><span class="ic">🎙</span><span id="liveMicLabel2">الميكروفون</span></button>
-            <button id="liveCamBtn2"><span class="ic">📷</span><span id="liveCamStateLabel2">الكاميرا</span></button>
+          <div class="liveShade"></div>
+          <div class="liveTop"><span class="liveBadge">LIVE</span><span class="camChip" id="liveRoomInfo">👁 0</span><span class="camChip" id="liveRoomCamLabel">الكاميرا الأمامية</span></div>
+          <div id="liveGuests"></div>
+          <div id="liveInviteBar" hidden>🎙 صاحب البث يدعوك تطلع معه في البث بكاميرتك وصوتك.
+            <div class="row"><button id="liveInviteNo">رفض</button><button id="liveInviteYes">اطلع في البث</button></div></div>
+          <div class="liveOverlay">
+            <div class="liveOverlayIn">
+              <div id="liveChat"></div>
+              <div class="liveWelcome" id="liveWelcome"></div>
+              <div class="liveHostChip"><span class="avatar" id="liveHostAvatar" style="background:linear-gradient(135deg,#00c2a8,#ffb52e)">ل</span><span id="liveHostName"></span><span class="hostTag">المضيف</span></div>
+              <div class="liveNotify"><span class="lamhaMark">ل</span><span id="liveNotifyText"></span></div>
+              <div class="commentRow"><input id="liveChatInput" maxlength="200" placeholder="اكتب في البث…"><button id="liveChatSend">إرسال</button></div>
+            </div>
+            <div class="liveBar">
+              <button id="liveEventsBtn" aria-label="أحداث البث"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg></button>
+              <button id="liveShareBtn" aria-label="مشاركة البث"><svg viewBox="0 0 24 24"><path d="M13 4l7 7-7 7v-4C7 14 4.5 16 3 19c0-7 3.5-11 10-11z"/></svg></button>
+              <button id="liveFxBtn2" aria-label="المؤثرات"><svg viewBox="0 0 24 24"><path d="M5 19L15.5 8.5M17 3l.7 2 2 .7-2 .7L17 8.4l-.7-2-2-.7 2-.7zM20 10l.5 1.5L22 12l-1.5.5L20 14l-.5-1.5L18 12l1.5-.5z"/></svg></button>
+              <button id="liveMoreBtn" aria-label="المزيد"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+              <span class="sp"></span>
+              <button id="liveGuestBtn" aria-label="طلوع ضيف في البث"><svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 1 0-6.4-6.4l-1.5 1.5M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 1 0 6.4 6.4l1.5-1.5"/></svg><span class="bdg" id="liveGuestBadge" hidden></span></button>
+              <button id="liveViewersBtn" aria-label="المشاهدون"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.4"/><path d="M3 20c1-3.6 3.2-5.4 6-5.4s5 1.8 6 5.4M16 5.6a3.4 3.4 0 0 1 0 5.9M17.6 14.9c1.8.7 3 2.3 3.6 5.1"/></svg></button>
+            </div>
           </div>
-        </div>
-        <div class="liveBody">
-        <p id="liveRoomInfo" style="font-weight:1000"></p>
-        <div id="liveChat"></div>
-        <div class="commentRow"><input id="liveChatInput" maxlength="200" placeholder="اكتب في البث…"><button id="liveChatSend">إرسال</button></div>
-        <div id="endConfirm" hidden>هل تريد إنهاء بثك؟
-          <div class="row"><button id="endCancelBtn">إلغاء</button><button id="endNowBtn">الإنهاء الآن</button></div>
-        </div>
-        <div style="height:10px"></div>
-        <button class="primary" id="endLiveBtn" style="background:#e8324a;color:#fff">إنهاء البث</button>
+          <div class="livePanel" id="livePanel" hidden></div>
+          <div class="guestQueueSheet" id="guestQueueSheet" hidden>
+            <button class="qCancel" id="gqCancel">إلغاء الطلب</button>
+            <div class="qAvatars"><span class="avatar" id="gqMyAvatar" style="background:linear-gradient(135deg,#00c2a8,#ffb52e)">ل</span><span class="avatar" id="gqHostAvatar" style="background:linear-gradient(135deg,#ffb52e,#e8324a)">ل</span></div>
+            <h4>تم إرسال طلب الضيف</h4>
+            <p id="gqText"></p>
+            <button class="qBtn" id="gqMessage">اترك رسالة</button>
+            <button class="qBtn" id="gqFindSeat">ابحث عن مكان متاح لضيف</button>
+          </div>
+          <div id="endConfirm" hidden>هل تريد إنهاء بثك؟
+            <div class="row"><button id="endCancelBtn">إلغاء</button><button id="endNowBtn">الإنهاء الآن</button></div>
+          </div>
         </div>
       </div>
     </div></div>
@@ -1012,7 +1151,7 @@ function applyAuthData(d,password,country,language){
   if(country||language)store.set("globalChoice",
     {country:country||d.me.country||"YE",language:language||d.me.language||"ar"});
   saveAccountForever(d.me,password,country,language,d.token);
-  following=new Set(d.me.following||[]);store.set("following",[...following]);
+  setFollowing(d.me.followingList||d.me.friendsList||[]);
   sessionNoticeShown=false;
 }
 let restoringAccount=false,lastRestoreAt=0,restorePromise=null,restoreLastError="";
@@ -1136,7 +1275,7 @@ async function api(path,opts){
   return data;
 }
 function serverPost(p){return{id:p.id,handle:p.handle,name:p.name,cat:"حقيقي",real:true,mine:p.mine,
-  edit:p.edit||null,visibility:p.visibility||"public",commentsOff:!!p.commentsOff,allowDownloads:p.allowDownloads!==false,
+  edit:p.edit||null,visibility:p.visibility||"public",commentsOff:!!p.commentsOff,allowDownloads:p.allowDownloads!==false,allowReuse:p.allowReuse!==false,
   cap:p.cap,tags:p.tags||"",song:"صوت أصلي · "+p.name,likes:p.likes,likedByMe:p.likedByMe,reposts:p.reposts||0,repostedByMe:!!p.repostedByMe,
   followingAuthor:p.followingAuthor,kind:p.kind,mediaBytes:p.mediaBytes||0,at:p.at||0,url:(p.media&&p.media[0]==="/"?API+p.media+(token?"?t="+encodeURIComponent(token):""):p.media),views:p.views||0,pinned:!!p.pinned,
   authorAvatar:p.authorAvatar||"",authorCountry:p.authorCountry||"",authorLanguage:p.authorLanguage||"",comments:(p.comments||[]).map(c=>c.name+": "+c.text),
@@ -1193,12 +1332,14 @@ function vaultToPost(rec){return{id:"local-"+rec.id,vaultId:rec.id,localOnly:tru
   commentsOff:!!rec.commentsOff,allowDownloads:true,cap:rec.cap,tags:rec.tags||"",
   song:"صوت أصلي · "+((serverMe&&serverMe.name)||rec.name||rec.handle),
   likes:0,likedByMe:false,reposts:0,repostedByMe:false,followingAuthor:false,
-  kind:rec.kind,url:vaultUrl(rec),views:0,pinned:!!rec.pinned,at:rec.at||0,
+  kind:rec.kind,url:vaultUrl(rec),views:rec.views||0,pinned:!!rec.pinned,at:rec.at||0,
   mediaBytes:vaultSize(rec),authorAvatar:myAvatarSrc(),
   authorCountry:(serverMe&&serverMe.country)||"",authorLanguage:(serverMe&&serverMe.language)||"",
   comments:[],bg:"linear-gradient(135deg,#00c2a8,#ffb52e)"}}
 function mergeVault(){
   if(!serverMe||!vaultPosts.length)return 0;
+  for(const rec of vaultPosts){const sp=posts.find(p=>vaultMatch(rec,p));
+    if(sp)sp.views=Math.max(sp.views||0,rec.views||0)}
   const mine=vaultPosts.filter(r=>r.handle===serverMe.handle);
   const missing=mine.filter(r=>!posts.some(p=>vaultMatch(r,p)));
   if(missing.length){
@@ -1231,7 +1372,7 @@ async function vaultSavePublished(post,file,meta){
     edit:meta.edit||null,visibility:meta.visibility||"public",
     commentsOff:!!meta.commentsOff,location:meta.location||"",
     allowDuet:meta.allowDuet!==false,allowStitch:meta.allowStitch!==false,
-    pinned:false,at:post.at||Date.now(),mediaBytes:file?file.size:0};
+    pinned:false,views:post.views||0,at:post.at||Date.now(),mediaBytes:file?file.size:0};
   if(meta.mediaData){rec.media=meta.mediaData;
     rec.mediaBytes=Math.floor(meta.mediaData.length*3/4)}
   else if(file)rec.blob=file;
@@ -1245,7 +1386,7 @@ async function vaultLearn(realPosts){
     if(found){
       const upd=Object.assign({},found,{serverId:p.id,cap:p.cap,tags:p.tags||"",
         edit:p.edit||null,visibility:p.visibility||"public",
-        commentsOff:!!p.commentsOff,pinned:!!p.pinned,
+        commentsOff:!!p.commentsOff,pinned:!!p.pinned,views:Math.max(found.views||0,p.views||0),
         mediaBytes:p.mediaBytes||vaultSize(found)});
       if(JSON.stringify(Object.assign({},upd,{blob:undefined,_url:undefined}))!==
          JSON.stringify(Object.assign({},found,{blob:undefined,_url:undefined})))
@@ -1257,7 +1398,7 @@ async function vaultLearn(realPosts){
     const rec={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),
       handle:p.handle,name:p.name,serverId:p.id,cap:p.cap,tags:p.tags||"",
       kind:p.kind,edit:p.edit||null,visibility:p.visibility||"public",
-      commentsOff:!!p.commentsOff,pinned:!!p.pinned,at:p.at||Date.now(),
+      commentsOff:!!p.commentsOff,pinned:!!p.pinned,views:p.views||0,at:p.at||Date.now(),
       mediaBytes:p.mediaBytes||0};
     try{
       if(p.url&&String(p.url).startsWith("data:"))rec.media=p.url;
@@ -1412,12 +1553,16 @@ async function loadFeed(silent){
     if(d.me&&d.me.settings){mySettings=d.me.settings;store.set("mySettings",mySettings)}
     let real=d.posts.map(serverPost);
     if(mySettings.followingFirst)real=real.slice().sort((a,b)=>((b.followingAuthor||b.mine)-(a.followingAuthor||a.mine)));
+    const topicWords=[...(mySettings.topics||[]),...(mySettings.sciencePage?["علوم","تقنية","هندسة","رياضيات","فضاء","ذكاء"]:[])];
+    if(topicWords.length)real=real.slice().sort((a,b)=>
+      (topicWords.some(w=>((b.cap||"")+(b.tags||"")).includes(w))?1:0)-
+      (topicWords.some(w=>((a.cap||"")+(a.tags||"")).includes(w))?1:0));
     uploads=real.filter(p=>p.mine);
     posts=[...real]; // real posts only: no fake accounts or videos
     mergeVault(); // his vaulted posts never vanish from his profile/feed
     if(d.me){serverMe=d.me;store.set("serverMe",serverMe);
       profile={name:d.me.name,handle:d.me.handle};store.set("profile",profile);
-      following=new Set(d.me.following||[]);store.set("following",[...following]);
+      setFollowing(d.me.followingList||d.me.friendsList||[]);
       applyPending();refreshSavedSnapshot();}
     feedState="ready";feedRetried=false;cacheFeed();
     /* A refresh with the same posts must not rebuild the playing video. */
@@ -1530,6 +1675,21 @@ let liked=new Set(store.get("liked",[]).filter(id=>!/^s[1-8]$/.test(id))),
 Object.keys(myComments).forEach(id=>{if(/^s[1-8]$/.test(id))delete myComments[id]});
 store.set("liked",[...liked]);store.set("saved",[...saved]);
 store.set("following",[...following]);store.set("comments",myComments);
+/* Mohammed: follow a person -> he becomes a friend, and the follow
+   must show. Root cause: server sends following as a COUNT and
+   followingList as the list; client did new Set(count), which throws
+   as soon as he follows anyone (>=1), so the follow never showed.
+   One helper syncs list, counts and posts; a followed person is his
+   friend everywhere immediately. */
+function setFollowing(list){
+  following=new Set(Array.isArray(list)?list:[]);
+  store.set("following",[...following]);
+  if(serverMe){serverMe.following=following.size;serverMe.followingList=[...following];
+    serverMe.friends=following.size;serverMe.friendsList=[...following];
+    store.set("serverMe",serverMe)}
+  posts.forEach(x=>{if(x.real){x.followingAuthor=following.has(x.handle);x.friendAuthor=following.has(x.handle)}});
+  realAccounts.forEach(a=>{a.followingByMe=following.has(a.handle);a.friendByMe=following.has(a.handle)});
+}
 
 /* ===== Lamha global (Mohammed: "ابغ المنصة تكون علمية" + "عند تسجيل
    انشاء الحساب يختار ادوله الي هوا فيه"): at account creation he picks
@@ -1666,12 +1826,50 @@ function toggleSound(){
 }
 const viewed=new Set();
 const fmt=n=>n>=1e6?(n/1e6).toFixed(1).replace(".0","")+"م":n>=1e3?(n/1e3).toFixed(1).replace(".0","")+"ألف":n;
+/* Mohammed circled the video views ("مثل كد" / "ليش مشاهدات الفيديو
+   ما تضهر"): his live video had likes+comment but views:0. Causes:
+   own views were excluded, the count was only sent from the feed
+   observer, a failed request was marked viewed forever for the
+   session, and the returned count never updated the grid tile.
+   Now a real play (including the owner watching his own video, once
+   per app opening) counts, failures retry, and ▶ count updates in
+   place on the feed and every grid tile. No fake numbers. */
+function paintViews(p){
+  $$("#feed .post").forEach(el=>{if(el.dataset.id===p.id){
+    const b=el.querySelector(".viewCount b");if(b)b.textContent=fmt(p.views||0)}});
+  $$(".tile").forEach(el=>{if(el.dataset.go===p.id){
+    const b=el.querySelector(".tileViews b");if(b)b.textContent=fmt(p.views||0)}});
+}
+function countView(p){
+  if(!p||currentPage!=="home"||viewed.has(p.id))return;
+  viewed.add(p.id);
+  if(p.localOnly){p.views=(p.views||0)+1;paintViews(p);
+    const rec=vaultPosts.find(r=>r.id===p.vaultId);
+    if(rec)vaultSave(Object.assign({},rec,{views:p.views}));
+    return}
+  if(!p.real){viewed.delete(p.id);return}
+  api("/api/lamha/posts/"+p.id+"/view",{method:"POST",body:"{}"})
+    .then(d=>{p.views=Math.max(p.views||0,d.views||0);paintViews(p);
+      const rec=vaultPosts.find(r=>vaultMatch(r,p));
+      if(rec&&p.mine)vaultSave(Object.assign({},rec,{views:p.views}))})
+    .catch(()=>{viewed.delete(p.id)/* retry on next play/intersection */});
+}
+document.addEventListener("playing",e=>{
+  const v=e.target;if(!v||!v.classList||!v.classList.contains("media"))return;
+  const el=v.closest(".post");if(!el)return;
+  countView(posts.find(x=>x.id===el.dataset.id));
+},true);
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2200)}
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function allComments(p){return [...(p.comments||[]),...(myComments[p.id]||[])]}
 function visiblePosts(){
-  if(mode==="following"){const f=posts.filter(p=>following.has(p.handle)||p.mine);return f.length?f:[]}
-  return posts;
+  let list=posts;
+  const kw=(mySettings.keywordFilters||[]).map(x=>String(x).toLowerCase()).filter(Boolean);
+  const muted=new Set((serverMe&&serverMe.muted)||[]);
+  if(kw.length||muted.size)list=list.filter(p=>p.mine||(!muted.has(p.handle)&&
+    !kw.some(k=>((p.cap||"")+" "+(p.tags||"")).toLowerCase().includes(k))));
+  if(mode==="following"){const f=list.filter(p=>following.has(p.handle)||p.mine);return f.length?f:[]}
+  return list;
 }
 /* Smooth playback (Mohammed: "ليش الفيديوهات يقطع كدا" / "ليش ما يكون
    سلسلة"): on the old live server a video arrives as a huge base64
@@ -1722,7 +1920,7 @@ function tileMediaHTML(p){
 }
 function tileOverlayHTML(p,likes){
   return `<span class="tileShade"></span><span class="tileTitle">${esc(tileTitle(p))}</span>`+
-    `<span class="tileViews">${fmt(p.views||0)}<i>▶</i></span>`+
+    `<span class="tileViews" aria-label="مشاهدات الفيديو"><i>▶</i><b>${fmt(p.views||0)}</b></span>`+
     (likes?`<span class="tileLikes">♥ ${fmt(p.likes||0)}</span>`:"");
 }
 function captureTileCover(video){
@@ -1795,7 +1993,7 @@ function postHTML(p){
     ${media}<div class="buffering"><i></i>جارٍ التحميل…</div><div class="progress"></div><div class="progressHit" data-act="seek" aria-label="تقديم الفيديو"></div><div class="pausedMark">▶</div><div class="heartBurst">♥</div>
     <div class="meta">
       <div class="handle"><span data-act="profile" role="button" aria-label="حساب ${esc((p.mine&&serverMe&&serverMe.name)||p.name||p.handle)}">${esc((p.mine&&serverMe&&serverMe.name)||p.name||p.handle)}</span>${p.authorCountry?` <span class="badge">${flagOf(p.authorCountry)} ${esc(countryName(p.authorCountry))}</span>`:""} ${p.localOnly?'<span class="badge">منشورك · محفوظ على جوالك</span>':p.mine?'<span class="badge">منشورك</span>':'<span class="badge">حقيقي</span>'}</div>
-      <p class="caption">${esc(p.cap)}</p><div class="tags">${esc(p.tags||"")}</div>
+      <p class="caption">${esc(p.cap)}</p><div class="tags">${esc(p.tags||"")}</div><div class="viewCount" aria-label="مشاهدات الفيديو"><i>▶</i><b>${fmt(p.views||0)}</b><span>مشاهدة</span></div>
       <div class="song"><i>♪</i><span>${esc(p.song||"صوت أصلي")}</span></div>
     </div>
     <div class="rail">
@@ -1832,9 +2030,7 @@ function renderFeed(keepId){
         vv.preload=(i===idx||i===idx+1)&&!mySettings.dataSaver?"auto":"metadata"});
       if(v){v.preload="auto";if(currentPage==="home"&&autoplayOn&&!e.target.classList.contains("paused"))playVideo(v);else v.pause()}
       const pp=posts.find(x=>x.id===currentId);
-      if(currentPage==="home"&&pp&&pp.real&&!pp.mine&&!viewed.has(pp.id)){viewed.add(pp.id);
-        api("/api/lamha/posts/"+pp.id+"/view",{method:"POST",body:"{}"})
-          .then(d=>{pp.views=d.views}).catch(()=>{})}}
+      if(currentPage==="home"&&pp&&v&&!v.paused)countView(pp)}
     else if(v)v.pause();
   }),{root:feed,threshold:[.65]});
   $$("#feed .post").forEach(el=>observer.observe(el));
@@ -1901,14 +2097,14 @@ $("#feed").addEventListener("click",e=>{
     if(p.real){
       if(!token){$("#authWrap").classList.add("open");return toast("سجّل دخولك أولًا عشان تتابع حسابات حقيقية")}
       api("/api/lamha/follow",{method:"POST",body:JSON.stringify({handle:p.handle})})
-        .then(d=>{following=new Set(d.following);store.set("following",[...following]);
+        .then(d=>{setFollowing(d.following||d.friends||[]);
           posts.forEach(x=>{if(x.real)x.followingAuthor=following.has(x.handle)});
-          toast(following.has(p.handle)?"صرت تتابع @"+p.handle:"ألغيت متابعة @"+p.handle);posts.forEach(updatePostUI)})
+          toast(following.has(p.handle)?"صار صديقك 🤝 @"+p.handle:"ألغيت متابعة @"+p.handle);posts.forEach(updatePostUI)})
         .catch(e=>toast(e.message));
       return;
     }
     following.has(p.handle)?following.delete(p.handle):following.add(p.handle);
-    store.set("following",[...following]);toast(following.has(p.handle)?"صرت تتابع @"+p.handle:"ألغيت متابعة @"+p.handle);posts.forEach(updatePostUI)}
+    store.set("following",[...following]);toast(following.has(p.handle)?"صار صديقك 🤝 @"+p.handle:"ألغيت متابعة @"+p.handle);posts.forEach(updatePostUI)}
   else if(act==="comment")openComments(p);
   else if(act==="share")openShare(p);
 });
@@ -1950,8 +2146,8 @@ function normQ(v){return String(v||"").toLowerCase().replace(/^[@#]+/,"")
   .replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").trim()}
 function allAccounts(){
   const map={};
-  (realAccounts||[]).forEach(a=>{if(a&&a.handle)map[a.handle]={handle:a.handle,name:a.name||a.handle,avatar:a.avatar||"",mine:!!a.mine,private:!!a.private,followingByMe:!!a.followingByMe,country:a.country||"",language:a.language||""}});
-  posts.forEach(p=>{if(p.handle&&!map[p.handle])map[p.handle]={handle:p.handle,name:p.name||p.handle,avatar:p.authorAvatar||"",mine:!!p.mine,followingByMe:!!p.followingAuthor,country:p.authorCountry||"",language:p.authorLanguage||""}});
+  (realAccounts||[]).forEach(a=>{if(a&&a.handle)map[a.handle]={handle:a.handle,name:a.name||a.handle,avatar:a.avatar||"",mine:!!a.mine,private:!!a.private,followingByMe:!!a.followingByMe,friendByMe:!!(a.friendByMe||a.followingByMe),country:a.country||"",language:a.language||""}});
+  posts.forEach(p=>{if(p.handle&&!map[p.handle])map[p.handle]={handle:p.handle,name:p.name||p.handle,avatar:p.authorAvatar||"",mine:!!p.mine,followingByMe:!!p.followingAuthor,friendByMe:!!(p.friendAuthor||p.followingAuthor),country:p.authorCountry||"",language:p.authorLanguage||""}});
   if(serverMe&&token&&!map[serverMe.handle])map[serverMe.handle]={handle:serverMe.handle,name:serverMe.name,avatar:serverMe.avatar||"",mine:true,country:serverMe.country||"",language:serverMe.language||""};
   return Object.values(map);
 }
@@ -1987,8 +2183,8 @@ function renderGrid(){
   $("#accountsList").innerHTML=accts.length?accts.map(a=>
     `<div class="acctRow" data-acct="${esc(a.handle)}" role="button">
       <span class="avatar" style="background:linear-gradient(135deg,#00c2a8,#ffb52e)">${a.avatar?`<img src="${a.avatar}" alt="">`:esc((a.name||a.handle)[0])}</span>
-      <span style="flex:1;min-width:0"><b>${esc(a.name)}${a.private?" 🔒":""}</b><span>@${esc(a.handle)}${a.mine?" · حسابك":""}${globalLabel(a)?" · "+esc(globalLabel(a)):""}</span></span>
-      ${a.mine?"":`<button class="followMini ${following.has(a.handle)?"on":""}" data-follow="${esc(a.handle)}">${following.has(a.handle)?"تتابعه ✓":"متابعة"}</button>`}
+      <span style="flex:1;min-width:0"><b>${esc(a.name)}${a.private?" 🔒":""}</b><span>@${esc(a.handle)}${a.mine?" · حسابك":following.has(a.handle)?" · 🤝 صديقك":""}${globalLabel(a)?" · "+esc(globalLabel(a)):""}</span></span>
+      ${a.mine?"":`<button class="followMini ${following.has(a.handle)?"on":""}" data-follow="${esc(a.handle)}">${following.has(a.handle)?"🤝 صديق ✓":"متابعة"}</button>`}
     </div>`).join("")
     :`<div class="empty" style="padding:26px 16px">ما لقينا شخصًا بهذا الاسم.<br>تأكد من الاسم أو @اسم_المستخدم، ولازم يكون سجّل حسابًا حقيقيًا في لمحة أولًا — ما في حسابات وهمية هنا.</div>`;
   $("#grid").innerHTML=list.map(p=>`<button class="tile" data-go="${p.id}" aria-label="${esc(tileTitle(p))}">
@@ -2005,8 +2201,8 @@ $("#grid").onclick=e=>{const t=e.target.closest("[data-go]");if(!t)return;setMod
 async function toggleFollow(handle){
   if(!token){$("#authWrap").classList.add("open");return toast("سجّل دخولك أولًا عشان تتابع الناس")}
   try{const d=await api("/api/lamha/follow",{method:"POST",body:JSON.stringify({handle})});
-    following=new Set(d.following||[]);store.set("following",[...following]);
-    toast(following.has(handle)?"صرت تتابعه ✓":"شلت المتابعة");loadFeed(true);
+    setFollowing(d.following||d.friends||[]);
+    toast(following.has(handle)?"صار صديقك 🤝":"شلت المتابعة");loadFeed(true);
   }catch(e){toast(e.message)}
 }
 /* nav */
@@ -2027,8 +2223,9 @@ function renderSettings(){
   const ps=$("#privateState");
   if(ps)ps.textContent=mySettings.private?"خاص — منشوراتك للمقربين ومن تتابعهم ويتابعونك بس":"عام — أي شخص يقدر يشوف منشوراتك";
 }
-function openSettings(){pauseAllVideos();renderSettings();showPage("settings")}
+function openSettings(){pauseAllVideos();renderSettings();iconizeSettings($("#settingsPage"));showPage("settings")}
 $("#settingsGear").onclick=openSettings;
+$("#profileMenuBtn").onclick=openProfileMenu;
 $("#settingsBack").onclick=()=>showPage("profile");
 $("#settingsEdit").onclick=()=>{showPage("profile");openEdit()};
 $("#settingsAuth").onclick=()=>openSwitchAccounts();
@@ -2051,7 +2248,8 @@ function renderProfile(){
   $("#myName").textContent=u?u.name:"زائر";
   $("#myHandle").textContent=u?"@"+u.handle:"لم تسجّل حسابًا حقيقيًا بعد";
   $("#myAvatar").innerHTML=(u&&u.avatar)||(isMine&&myAvatarSrc())?`<img src="${(u&&u.avatar)||myAvatarSrc()}" alt="">`:esc(((u&&u.name)||"ز")[0]);
-  $("#stFollowing").textContent=fmt(u?(u.following||0):0);
+  $("#stFollowing").textContent=fmt(isMine?following.size:(u?(u.following||0):0));
+  $("#stFriends").textContent=fmt(isMine?following.size:(u?((u.friends!=null?u.friends:u.following)||0):0));
   $("#stFollowers").textContent=fmt(u?(u.followers||0):0);
   $("#stLikes").textContent=fmt(u?(u.likes||0):0);
   const bio=$("#myBio");
@@ -2068,12 +2266,13 @@ function renderProfile(){
   $("#shareProfileBtn").hidden=!u;
   const fb=$("#followProfileBtn");
   fb.hidden=isMine||!u;
-  $("#blockBtn").hidden=isMine||!u;$("#closeFriendBtn").hidden=isMine||!u;$("#messageProfileBtn").hidden=isMine||!u;
+  $("#blockBtn").hidden=isMine||!u;$("#closeFriendBtn").hidden=isMine||!u;$("#muteBtn").hidden=isMine||!u;$("#messageProfileBtn").hidden=isMine||!u;
   if(u&&!isMine){$("#blockBtn").textContent=u.blockedByMe?"إلغاء الحظر":"🚫 حظر";
     $("#closeFriendBtn").textContent=u.closeFriendByMe?"⭐ مقرب ✓":"⭐ مقرب";
+    $("#muteBtn").textContent=(serverMe&&(serverMe.muted||[]).includes(u.handle))?"إلغاء الكتم":"🔇 كتم";
     if(u.privateLocked)$("#myBio").textContent="🔒 حساب خاص: منشوراته للمقربين ومن يتابعهم ويتابعونه بس.";}
   if(u&&!isMine){const fol=!!u.followingByMe,mb=$("#messageProfileBtn");
-    fb.textContent=fol?"تتابعه ✓":"متابعة";
+    fb.textContent=fol?"🤝 صديق ✓":"متابعة";
     fb.classList.toggle("main",!fol);mb.classList.toggle("main",fol);
     mb.textContent="💬 مراسلة"}
   const links=(u&&u.links)||[];
@@ -2083,7 +2282,16 @@ function renderProfile(){
   $("#profileBadges").innerHTML=!u?""
     :`<span class="badge creator">${(u.posts||0)>0?"⭐ صانع محتوى في لمحة":"🌱 صانع محتوى جديد"}</span>`
     +(u.private?`<span class="badge">🔒 حساب خاص</span>`:`<span class="badge">🌍 حساب عام</span>`)
-    +(isMine&&u.googleLinked?`<span class="badge">G مرتبط بجوجل ✓</span>`:"");
+    +(isMine&&u.googleLinked?`<span class="badge">G مرتبط بجوجل ✓</span>`:"")
+    +(!isMine&&u.followingByMe?`<span class="badge creator">🤝 صديقك — أنت تتابعه</span>`:"");
+  const fs=$("#friendsStrip");
+  if(isMine&&u){
+    const byHandle={};allAccounts().forEach(a=>byHandle[a.handle]=a);
+    fs.innerHTML=following.size
+      ?"🤝 أصدقاؤك ("+fmt(following.size)+") — أي شخص تتابعه يصير صديقك ويظهر هنا: "+[...following].map(h=>`<span class="friendChip" data-friend="${esc(h)}">${esc((byHandle[h]&&byHandle[h].name)||h)} @${esc(h)}</span>`).join("")
+      :"🤝 أصدقاؤك: لسا ما تابعت أحد — أي شخص تتابعه يصير صديقك ويظهر هنا فورًا.";
+    fs.querySelectorAll("[data-friend]").forEach(c=>c.onclick=()=>openProfile(c.dataset.friend));
+  }else fs.innerHTML="";
   $$("#ptabs button").forEach(b=>{b.style.display=(!isMine&&["saved","liked","private"].includes(b.dataset.ptab))?"none":"";
     b.classList.toggle("on",b.dataset.ptab===ptab)});
   const visTabs=$$("#ptabs button").filter(b=>b.style.display!=="none").length||7;
@@ -2122,7 +2330,7 @@ function renderProfile(){
 }
 function updateStats(){ // keep my stats fresh from feed data when serverMe is stale
   if(serverMe&&token){
-    serverMe.following=following.size;
+    serverMe.following=following.size;serverMe.friends=following.size;serverMe.followingList=[...following];serverMe.friendsList=[...following];
     serverMe.likes=uploads.reduce((n,p)=>n+(p.likes||0),0);
     serverMe.posts=uploads.length;
     if(!viewing)profilePosts=uploads.slice().sort((a,b)=>(b.pinned-a.pinned)||0);
@@ -2143,7 +2351,7 @@ async function refreshMyProfile(){
   try{
     const d=await api("/api/lamha/profile?handle="+encodeURIComponent(serverMe.handle));
     serverMe=d.user;serverMe.followingList=d.user.followingList||[];applyPending();
-    following=new Set(serverMe.followingList);store.set("serverMe",serverMe);
+    setFollowing(serverMe.followingList||serverMe.friendsList||[]);store.set("serverMe",serverMe);
     profile={name:d.user.name,handle:d.user.handle};
     if(!viewing){profilePosts=d.posts.map(serverPost);uploads=profilePosts.slice();
       const realMine=profilePosts.slice();
@@ -2170,10 +2378,10 @@ $("#followProfileBtn").onclick=async()=>{
   if(!viewing)return;
   if(!token){$("#authWrap").classList.add("open");return toast("سجّل دخولك أولًا عشان تتابع حسابات حقيقية")}
   try{const d=await api("/api/lamha/follow",{method:"POST",body:JSON.stringify({handle:viewing.handle})});
-    following=new Set(d.following);store.set("following",[...following]);
-    viewing.followingByMe=following.has(viewing.handle);
+    setFollowing(d.following||d.friends||[]);
+    viewing.followingByMe=following.has(viewing.handle);viewing.friendByMe=viewing.followingByMe;
     viewing.followers+=viewing.followingByMe?1:-1;
-    toast(viewing.followingByMe?"صرت تتابع @"+viewing.handle:"ألغيت متابعة @"+viewing.handle);
+    toast(viewing.followingByMe?"صار صديقك 🤝 @"+viewing.handle:"ألغيت متابعة @"+viewing.handle);
     renderProfile();loadFeed(true)}
   catch(e){toast(e.message)}};
 async function copyText(text,btn,label){
@@ -2928,7 +3136,105 @@ async function saveSettings(patch){
     if(e.status===404)toast("انحفظ اختيارك على جوالك، والخادم الحي لسا قديم وبيرفعه أول ما يتحدث");
     else toast(e.message);return false}
 }
-function subOpen(title,html){$("#subTitle").textContent=title;$("#subBody").innerHTML=html;$("#subWrap").classList.add("open")}
+/* Mohammed: "اريد الاعدادت نفس الايقونات" — line icons in the same
+   places as his video, drawn originally for Lamha (no copied assets). */
+const SET_ICONS={
+ film:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18M7 5v14M17 5v14"/>',
+ sliders:'<path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/>',
+ tv:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="m9 2 3 4 3-4M10 10l5 2.5-5 2.5z"/>',
+ bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/>',
+ bellOff:'<path d="M6 16v-5a6 6 0 0 1 10-4.5M18 11v5l1.5 3h-13M4 4l16 16"/>',
+ hour:'<path d="M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9"/>',
+ home:'<path d="m4 11 8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5"/>',
+ person:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/>',
+ shield:'<path d="M12 3 5 5.5v6c0 4.5 3 7.7 7 9.5 4-1.8 7-5 7-9.5v-6z"/>',
+ shieldCheck:'<path d="M12 3 5 5.5v6c0 4.5 3 7.7 7 9.5 4-1.8 7-5 7-9.5v-6z"/><path d="m9 12 2 2 4-4.5"/>',
+ chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+ share:'<path d="M14 5h5v5M19 5l-8 8M11 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5"/>',
+ lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+ star:'<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/>',
+ ban:'<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>',
+ bubble:'<path d="M4 5h16v11H9l-5 4z"/>',
+ at:'<circle cx="12" cy="12" r="4"/><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.5"/>',
+ mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+ reuse:'<path d="M7 4 4 7l3 3M4 7h9a4 4 0 0 1 4 4v1M17 20l3-3-3-3M20 17h-9a4 4 0 0 1-4-4v-1"/>',
+ down:'<path d="M12 4v11M7 11l5 5 5-5M4 20h16"/>',
+ people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.8-5 6.5-5s5.5 1.5 6.5 5M16 5a3.5 3.5 0 0 1 0 7M18 15.5c2 .6 3.2 2 3.8 4.5"/>',
+ heart:'<path d="M12 20.5S4 15.3 4 9.6A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6c0 5.7-8 10.9-8 10.9Z"/>',
+ music:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+ tray:'<path d="M3 13h5l2 3h4l2-3h5M5 6h14l2 7v6H3v-6z"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+ eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
+ mega:'<path d="m3 11 14-5v12L3 13zM7 13v5a2 2 0 0 0 4 0v-3.5"/>',
+ play:'<circle cx="12" cy="12" r="9"/><path d="m10 8.5 6 3.5-6 3.5z"/>',
+ moon:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/>',
+ globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z"/>',
+ access:'<circle cx="12" cy="5" r="2"/><path d="M5 10h14M12 10v5M12 15l-3 6M12 15l3 6"/>',
+ pin:'<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/>',
+ phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+ signal:'<path d="M4 20v-4M9 20v-8M14 20V8M19 20V4"/>',
+ layers:'<path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/>',
+ flag:'<path d="M5 21V4m0 1h12l-2.5 3.5L17 12H5"/>',
+ help:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="m5.5 5.5 3 3M15.5 15.5l3 3M18.5 5.5l-3 3M8.5 15.5l-3 3"/>',
+ doc:'<path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/>',
+ pencil:'<path d="m4 20 1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19zM14.5 6.5l3 3"/>',
+ door:'<path d="M14 4h6v16h-6M3 12h11M10 8l4 4-4 4"/>',
+ wallet:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16.5 15h.01"/>',
+ qr:'<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h3v3h-3zM20 17v3h-6"/>',
+ bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 1 3.5 10.9c-.7.5-1 1.2-1.1 2.1H9.6c-.1-.9-.4-1.6-1.1-2.1A6 6 0 0 1 12 3Z"/>',
+ flame:'<path d="M12 3s5 4.5 5 10a5 5 0 0 1-10 0c0-2 1-3.8 2.2-5.4.4 1.2 1.1 2 2 2.4C11 7.5 11.4 5 12 3Z"/>',
+ trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+ umbrella:'<path d="M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9ZM12 12v6a3 3 0 0 0 6 0"/>',
+ tag:'<path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.4"/>',
+ refresh:'<path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+ key:'<circle cx="8" cy="15" r="4.5"/><path d="m11.5 11.5 8-8M17 6l3 3M14 9l2.5 2.5"/>',
+ hand:'<path d="M8 12V6a1.8 1.8 0 0 1 3.6 0v5V4.8a1.8 1.8 0 0 1 3.6 0V11V6a1.8 1.8 0 0 1 3.6 0v7c0 4.5-3 8-7.3 8S5 17.5 4.4 14l-.7-3.6c-.2-1.2 1.3-1.9 2.1-.9L7 11"/>',
+ badge:'<path d="M12 3l2 2 2.8-.4.7 2.7 2.5 1.2-1.2 2.5 1.2 2.5-2.5 1.2-.7 2.7L14 17.4l-2 2-2-2-2.8.4-.7-2.7L4 14l1.2-2.5L4 9l2.5-1.2.7-2.7L10 5.5z"/><path d="m9 12 2 2 4-4.5"/>',
+ shop:'<path d="M4 10 5.5 4h13L20 10M4 10a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M6 13.5V20h12v-6.5"/>',
+ compass:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+ record:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/>',
+ save:'<path d="M5 3h11l3 3v15H5zM8 3v5h8V3M8 21v-7h8v7"/>',
+ hands:'<path d="m8 12 3.5 3.5a2 2 0 0 0 2.8 0L18 12M4 8l4 4M20 8l-4 4M7 4l2.5 2.5M17 4l-2.5 2.5"/>',
+ broom:'<path d="m14 4 6 6M13 7l4 4-6.5 6.5H5v-5.5zM5 17.5 3 21M8.5 17.5 7.5 21M12 17.5l.5 3.5"/>'
+};
+function setIconFor(text){
+  const rules=[[/إدارة المنشورات|استوديو/,"film"],[/تفضيلات المحتوى|أذونات التطبيقات/,"sliders"],
+   [/LIVE|البث المباشر/,"tv"],[/تسجيلات البث/,"record"],[/الحسابات المكتومة/,"bellOff"],
+   [/الإشعارات|تنبيهات الأمان/,"bell"],[/الوقت والرفاهية/,"hour"],[/ربط الحسابات للعائلة/,"home"],
+   [/فحص الأمان/,"shieldCheck"],[/الأمان|مركز الخصوصية/,"shield"],[/التحليلات/,"chart"],
+   [/مشاركة الملف/,"share"],[/حساب خاص/,"lock"],[/المقربون/,"star"],[/المحظورة|تعطيل الحساب/,"ban"],
+   [/أذونات التعليقات|التعليقات/,"bubble"],[/الذكر/,"at"],[/الرسائل/,"mail"],
+   [/إعادة استخدام|تبديل الحساب/,"reuse"],[/التنزيلات|تنزيل بياناتك|دون اتصال/,"down"],
+   [/قائمة المتابعة|أصدقاء|مساعدة الأصدقاء/,"hands"],[/أعجبتك/,"heart"],[/موسيقى/,"music"],
+   [/صندوق الوارد/,"tray"],[/مركز الأنشطة/,"clock"],[/التحكم في الجمهور|ظهور المنشور/,"eye"],
+   [/الإعلانات/,"mega"],[/تشغيل/,"play"],[/العرض/,"moon"],[/اللغة|المتصفح/,"globe"],
+   [/صلاحية الوصول/,"access"],[/جهات الاتصال والموقع/,"pin"],[/هز الهاتف|أجهزتك/,"phone"],
+   [/توفير البيانات/,"signal"],[/الخلفية/,"layers"],[/برنامج الشكاوى/,"flag"],
+   [/إدارة لمحة/,"shieldCheck"],[/الدعم والمساعدة/,"help"],[/الشروط/,"doc"],
+   [/تعديل الملف/,"pencil"],[/تسجيل الخروج/,"door"],[/المحفظة/,"wallet"],[/رمز QR/,"qr"],
+   [/رؤى البحث|صفحة العلوم/,"bulb"],[/الترويج/,"flame"],[/تم حذفه/,"trash"],
+   [/تصفية الكلمات/,"ban"],[/تقييد المحتوى/,"umbrella"],[/الموضوعات/,"tag"],
+   [/تحديث صفحة/,"refresh"],[/معلومات الحساب/,"info"],[/كلمة السر/,"key"],
+   [/مفتاح المرور/,"hand"],[/التحقق بخطوتين/,"lock"],[/التحقق/,"badge"],
+   [/حساب تجاري/,"shop"],[/توريث/,"compass"],[/حفظ معلومات/,"save"],
+   [/تحرير المساحة/,"broom"],[/الحساب/,"person"]];
+  for(const r of rules)if(r[0].test(text))return r[1];
+  return null;
+}
+function iconizeSettings(scope){
+  if(!scope)return;
+  scope.querySelectorAll(".setRow").forEach(row=>{
+    const first=row.querySelector(":scope > span");
+    if(!first||first.querySelector(".setIcon"))return;
+    const key=setIconFor(first.textContent||"");
+    if(!key)return;
+    const label=first.innerHTML.replace(/^[\s\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F]+/u,"");
+    first.innerHTML='<span class="setIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+SET_ICONS[key]+"</svg></span>"+label;
+  });
+}
+
+function subOpen(title,html){$("#subTitle").textContent=title;$("#subBody").innerHTML=html;iconizeSettings($("#subBody"));$("#subWrap").classList.add("open")}
 function toggleRow(key,label,desc){
   const on=!!mySettings[key];
   return `<button class="setRow" data-toggle="${key}"><span>${label}${desc?`<small>${desc}</small>`:""}</span><span class="setState ${on?"":"off"}">${on?"شغال":"مقفل"}</span></button>`;
@@ -2957,7 +3263,7 @@ function bindSub(){
    instant route. No AI was added back (Mohammed removed it) and no
    fake auto-reply is shown. If the live server is still old/asleep,
    the report is kept on the phone and re-sent automatically. */
-const LAMHA_APP_VERSION="2.54.0";
+const LAMHA_APP_VERSION="2.59.0";
 const SUPPORT_CATEGORIES=["مشكلة في الحساب","مشكلة في النشر","مشكلة في الفيديو أو الصوت","مشكلة في البث","مشكلة في الرسائل","اقتراح تحسين","مشكلة ثانية"];
 function supportStatusLabel(st){
   return {received:"📥 وصل البلاغ",reviewing:"🔎 المساعد يراجعه ويحسّنه",
@@ -3167,6 +3473,80 @@ async function openComplaints(){
   };
 }
 
+/* Mohammed's settings video helpers: wellbeing usage, security check,
+   search insights — real local/server data only, no fake numbers. */
+function usageDays(){const v=store.get("usageDays",{});return v&&typeof v==="object"?v:{}}
+function wellbeingHTML(){
+  const days=usageDays(), names=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+  const today=new Date();today.setHours(0,0,0,0);
+  const week=[];for(let i=6;i>=0;i--){const d=new Date(today.getTime()-i*86400000);
+    week.push({label:i===0?"اليوم":names[d.getDay()],min:days[d.toISOString().slice(0,10)]||0})}
+  const max=Math.max(1,...week.map(x=>x.min));
+  const avg=Math.round(week.reduce((n,x)=>n+x.min,0)/7);
+  const badges=[];
+  if(uploads.length)badges.push("🎬 أول منشور");
+  if(uploads.reduce((n,p)=>n+(p.views||0),0)>=100)badges.push("▶ 100 مشاهدة");
+  if((serverMe&&serverMe.followers||0)>=10)badges.push("🤝 10 متابعين");
+  if(liveRooms.some(l=>serverMe&&l.host===serverMe.handle))badges.push("🔴 بث مباشر الآن");
+  return `<p>مرحبًا بك${serverMe?" يا "+esc(serverMe.name):""}… اطّلع على مدة الاستخدام، وجرّب نشاطًا واعيًا، أو خذ استراحة ببساطة — هذه المساحة تناسبك.</p>
+    <h3 style="text-align:right">مدة الاستخدام</h3>
+    <div><b style="font-size:26px">${week[6].min} د</b> <span style="color:#8a8b91">اليوم · المتوسط اليومي ${avg} د</span></div>
+    <div class="usageBars">${week.map(x=>`<div><i style="height:${Math.max(4,Math.round(x.min/max*78))}px"></i>${x.label}<br>${x.min}د</div>`).join("")}</div>
+    <p style="color:#8a8b91">المدة تنحسب على جوالك بس وأنت داخل لمحة.</p>
+    <h3 style="text-align:right">الشارات</h3>
+    ${badges.length?`<div class="chipRow">${badges.map(b=>`<button class="on">${b}</button>`).join("")}</div>`
+      :`<p style="color:#8a8b91">لسا ما عندك شارات. انشر أول فيديو وتجيك أول شارة.</p>`}
+    <h3 style="text-align:right">التوقف مؤقتًا واستعادة التوازن</h3>`+
+    toggleRow("wellbeingRemind","ذكّرني آخذ استراحة","تنبيه داخل التطبيق بعد 30 دقيقة")+
+    `<div class="chipRow"><button data-break="15">استراحة 15 دقيقة</button><button data-break="30">استراحة 30 دقيقة</button><button data-break="60">استراحة ساعة</button></div>`;
+}
+function securityCheckHTML(){
+  const row=(ok,label,desc)=>`<div class="setRow"><span>${label}<small>${desc}</small></span><b>${ok?"✅":"⚠️"}</b></div>`;
+  return `<div style="text-align:center;padding:6px 0"><div style="font-size:52px">🛡</div>
+    <h3 style="margin:6px 0">فحص الأمان</h3>
+    <p style="color:#8a8b91">راجع نصائح الأمان للحفاظ على حسابك آمنًا.</p></div>`+
+    row(!!(serverMe&&serverMe.email),"البريد الإلكتروني",serverMe&&serverMe.email?"مرتبط بحسابك ولا يظهر للناس":"ما في بريد مرتبط")+
+    row(!!(serverMe&&serverMe.googleLinked),"جوجل",serverMe&&serverMe.googleLinked?"مرتبط، تقدر تدخل به":"مو مرتبط بحسابك")+
+    row(!!(serverMe&&serverMe.passwordSet!==false),"كلمة المرور","مجزّأة في الخادم ولا تظهر لأحد")+
+    row(store.get("saveLogin",true),"حفظ معلومات تسجيل الدخول","حسابك محفوظ على جوالك بس")+
+    row(false,"التحقق بخطوتين","لسا ما انبنى في لمحة بصراحة")+
+    row(false,"مفتاح المرور","لسا ما انبنى في لمحة بصراحة")+
+    `<div class="setRow"><span>النشاط الأمني<small>الخادم المجاني ما يتتبع نشاطًا أمنيًا، فما أقول لك «ما في نشاط» كذبًا</small></span><b>—</b></div>`;
+}
+function securityAlertsHTML(){
+  const items=[];
+  if(serverMe&&!serverMe.googleLinked)items.push("⚠️ جوجل مو مرتبط بحسابك؛ اربطه من زر جوجل في شاشة الحساب بنفس بريدك.");
+  if(serverMe&&serverMe.passwordSet===false)items.push("⚠️ حسابك من جوجل وبلا كلمة سر للمحة؛ تقدر تحطها من الحساب ← كلمة السر.");
+  items.push("✅ كلمة مرورك مجزّأة في الخادم ولا تظهر لأحد.");
+  items.push("✅ ما نجمع موقعك ولا جهات اتصالك.");
+  items.push("ℹ️ الخادم مجاني وقرصه مؤقت، فقد تُصفَّر الحسابات عند إعادة نشره؛ حسابك محفوظ على جوالك ويرجع وحده.");
+  return items.map(t=>`<div class="setRow"><span>${t}</span></div>`).join("");
+}
+function searchInsightsHTML(){
+  const tags={};posts.forEach(p=>String(p.tags||"").split(/\s+/).filter(x=>x.startsWith("#")).forEach(t=>tags[t]=(tags[t]||0)+1));
+  const hot=Object.entries(tags).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  return `<p style="color:#8a8b91;line-height:1.8">الوسوم اللي الناس تنشر بها الآن في لمحة، من منشورات حقيقية هنا.</p>`+
+    (hot.length?hot.map(h=>`<div class="setRow"><span>${esc(h[0])}</span><b>${fmt(h[1])} منشور</b></div>`).join("")
+    :`<div class="empty">لسا ما في وسوم حقيقية كفاية.</div>`);
+}
+function openProfileMenu(){
+  /* Mohammed's settings video opens with this side menu; Lamha identity */
+  subOpen("أدواتي",`
+    <div class="setGroup" style="color:#8a8b91">الأصول</div>
+    <button class="setRow" data-goto="wallet"><span>👛 المحفظة</span><span>‹</span></button>
+    <div class="setGroup" style="color:#8a8b91">الأدوات الشخصية</div>
+    <button class="setRow" data-goto="activity"><span>🕘 مركز الأنشطة</span><span>‹</span></button>
+    <button class="setRow" data-goto="offline"><span>⬇ فيديوهات دون اتصال بالإنترنت</span><span>‹</span></button>
+    <button class="setRow" data-goto="qrCode"><span>🔳 رمز QR لديك</span><span>‹</span></button>
+    <div class="setGroup" style="color:#8a8b91">أدوات الإبداع والأعمال</div>
+    <button class="setRow" data-goto="studio"><span>🎬 استوديو لمحة للمبدعين</span><span>‹</span></button>
+    <button class="setRow" data-goto="searchInsights"><span>💡 رؤى البحث للمبدعين</span><span>‹</span></button>
+    <button class="setRow" data-goto="promotion"><span>🔥 الترويج</span><span>‹</span></button>
+    <button class="setRow" id="menuSettings"><span>⚙️ الإعدادات والخصوصية</span><span>‹</span></button>`);
+  $$("#subBody [data-goto]").forEach(b=>b.onclick=()=>openSetting(b.dataset.goto));
+  $("#menuSettings").onclick=()=>{$("#subWrap").classList.remove("open");openSettings()};
+}
+
 let currentSetting=null;
 const NOT_BUILT=t=>`<div class="empty"><div class="big">🛠</div><b style="color:#fff">${t}</b><br>لسا ما انبنت في لمحة، وما أرسم لك زرًا وهميًا يدّعي أنها تشتغل.<br>اللي يشتغل حقيقيًا موجود في باقي الإعدادات.</div>`;
 async function openSetting(name){
@@ -3178,53 +3558,156 @@ async function openSetting(name){
   if(name==="adminAI"){openAdminAI();return}
   if(name==="managePosts"){
     if(needAuth())return;
-    subOpen("🎬 إدارة المنشورات", uploads.length?uploads.map(p=>`
-      <div style="border-bottom:1px solid #ffffff14;padding:10px 0">
+    /* Mohammed's settings video: إدارة المنشورات submenu, Lamha identity */
+    subOpen("🎬 إدارة المنشورات",`
+      <button class="setRow" data-goto="deletedPosts"><span>🗑 تم حذفه مؤخرًا<small>المحذوف يبقى 30 يومًا وتقدر ترجّعه</small></span><span>‹</span></button>
+      <button class="setRow" data-goto="postVisibility"><span>👁 إدارة ظهور المنشور<small>الجميع / الأصدقاء / أنت فقط، لكل منشور</small></span><span>‹</span></button>
+      <button class="setRow" data-goto="postComments"><span>💬 إدارة أذونات التعليقات</span><span>‹</span></button>
+      <button class="setRow" data-goto="postReuse"><span>♻️ إدارة أذونات إعادة استخدام المنشورات</span><span>‹</span></button>
+      <h3 style="text-align:right">منشوراتي</h3>`+(uploads.length?uploads.map(p=>`
+      <div style="border-bottom:1px solid #e8e8ec;padding:10px 0">
         <b>${esc(p.cap.slice(0,60))}</b><br>
-        <small style="color:var(--mut)">${p.visibility==="private"?"🔒 خاص":"🌍 عام"} · التعليقات ${p.commentsOff?"مقفلة":"مفتوحة"} · ♥ ${fmt(p.likes)} · ▶ ${fmt(p.views||0)}</small>
+        <small style="color:#8a8b91">${p.visibility==="private"?"🔒 أنت فقط":p.visibility==="friends"?"🤝 الأصدقاء":"🌍 الجميع"} · التعليقات ${p.commentsOff?"مقفلة":"مفتوحة"} · إعادة الاستخدام ${p.allowReuse===false?"مقفلة":"مسموحة"} · ♥ ${fmt(p.likes)} · ▶ ${fmt(p.views||0)}</small>
         <div class="chipRow">
           <button data-mp="edit" data-id="${p.id}">✂️ تعديل الفيديو</button>
-          <button data-mp="vis" data-id="${p.id}">${p.visibility==="private"?"اجعله عامًا":"اجعله خاصًا"}</button>
+          <button data-mp="vis" data-id="${p.id}">👁 الظهور</button>
           <button data-mp="com" data-id="${p.id}">${p.commentsOff?"افتح التعليقات":"اقفل التعليقات"}</button>
+          <button data-mp="reuse" data-id="${p.id}">${p.allowReuse===false?"اسمح بإعادة الاستخدام":"اقفل إعادة الاستخدام"}</button>
           <button data-mp="del" data-id="${p.id}">🗑 حذف</button>
         </div></div>`).join("")
-      :`<div class="empty">لسا ما نشرت شي. اضغط + وانشر أول فيديو.</div>`);
+      :`<div class="empty">لسا ما نشرت شي. اضغط + وانشر أول فيديو.</div>`));
+    $$("#subBody [data-goto]").forEach(b=>b.onclick=()=>openSetting(b.dataset.goto));
     $$("#subBody [data-mp]").forEach(b=>b.onclick=async()=>{
       const p=uploads.find(x=>x.id===b.dataset.id);if(!p)return;
       if(b.dataset.mp==="edit"){openEditorForPost(p);return}
-      if(b.dataset.mp==="del"&&!confirm("تحذف هذا المنشور نهائيًا؟"))return;
+      if(b.dataset.mp==="del"&&!confirm("تحذف هذا المنشور؟ بيروح «تم حذفه مؤخرًا» وتقدر ترجّعه خلال 30 يومًا."))return;
       try{
         if(b.dataset.mp==="del"){if(!p.localOnly)await api("/api/lamha/posts/"+p.id+"/delete",{method:"POST",body:"{}"});
-          await vaultRemovePost(p)}
+          await vaultRemovePost(p);toast("انحذف، وتلقاه في «تم حذفه مؤخرًا» 30 يومًا ✓")}
         else await api("/api/lamha/posts/"+p.id+"/edit",{method:"POST",body:JSON.stringify(
-          b.dataset.mp==="vis"?{visibility:p.visibility==="private"?"public":"private"}:{commentsOff:!p.commentsOff})});
-        toast("تم ✓");await loadFeed(true);openSetting("managePosts");
+          b.dataset.mp==="vis"?{visibility:p.visibility==="public"?"friends":p.visibility==="friends"?"private":"public"}
+          :b.dataset.mp==="reuse"?{allowReuse:p.allowReuse===false}
+          :{commentsOff:!p.commentsOff})});
+        if(b.dataset.mp!=="del")toast("تم ✓");
+        await loadFeed(true);openSetting("managePosts");
       }catch(e){toast(e.status===404?"الخادم الحي لسا قديم، إدارة المنشورات تشتغل أول ما يتحدث":e.message)}});
+    return;
+  }
+  if(name==="deletedPosts"){
+    if(needAuth())return;
+    subOpen("🗑 تم حذفه مؤخرًا","أجيب محذوفاتك…");
+    try{const d=await api("/api/lamha/posts/deleted");const list=d.deleted||[];
+      subOpen("🗑 تم حذفه مؤخرًا",
+        `<p style="color:#8a8b91;line-height:1.8">المحذوف يبقى هنا 30 يومًا ثم ينحذف نهائيًا. بصراحة: الخادم مجاني وقرصه مؤقت، فإذا صفّره إعادة نشر قبل ما ترجّع منشورك، المحذوف ما يرجع.</p>`+
+        (list.length?list.map(p=>`<div style="border-bottom:1px solid #e8e8ec;padding:10px 0">
+          <b>${esc((p.cap||"منشور").slice(0,60))}</b><br>
+          <small style="color:#8a8b91">متبقٍ ${p.daysLeft} يومًا · ▶ ${fmt(p.views||0)} · ♥ ${fmt(p.likes||0)}</small>
+          <div class="chipRow"><button data-restore="${p.id}">↩️ استرجاع</button>
+          <button data-purge="${p.id}">🗑 حذف نهائي</button></div></div>`).join("")
+        :`<div class="empty">ما في منشورات محذوفة مؤخرًا.</div>`));
+      $$("#subBody [data-restore]").forEach(b=>b.onclick=async()=>{try{
+        await api("/api/lamha/posts/"+b.dataset.restore+"/restore",{method:"POST",body:"{}"});
+        toast("رجع منشورك ✓");await loadFeed(true);openSetting("deletedPosts");
+      }catch(e){toast(e.message)}});
+      $$("#subBody [data-purge]").forEach(b=>b.onclick=async()=>{
+        if(!confirm("حذف نهائي؟ ما عاد يرجع."))return;
+        try{await api("/api/lamha/posts/"+b.dataset.purge+"/purge",{method:"POST",body:"{}"});
+          toast("انحذف نهائيًا");openSetting("deletedPosts");
+        }catch(e){toast(e.message)}});
+    }catch(e){subOpen("🗑 تم حذفه مؤخرًا",`<div class="empty">الخادم الحي لسا قديم أو نايم، «تم حذفه مؤخرًا» يشتغل أول ما يتحدث الخادم.</div>`)}
+    return;
+  }
+  if(name==="postVisibility"||name==="postComments"||name==="postReuse"){
+    if(needAuth())return;
+    const titles={postVisibility:"👁 إدارة ظهور المنشور",postComments:"💬 إدارة أذونات التعليقات",postReuse:"♻️ إدارة أذونات إعادة استخدام المنشورات"};
+    const visName=v=>v==="private"?"🔒 أنت فقط":v==="friends"?"🤝 الأصدقاء":"🌍 الجميع";
+    subOpen(titles[name],
+      (name==="postVisibility"?`<div class="chipRow">${["all","public","friends","private"].map((f,i)=>
+        `<button data-vfilter="${f}" class="${(window._visFilter||"all")===f?"on":""}">${["الكل","الجميع","الأصدقاء","أنت فقط"][i]}</button>`).join("")}</div>
+        <p style="color:#8a8b91">اضغط منشورًا للتبديل: الجميع ← الأصدقاء ← أنت فقط. الأصدقاء يعني من تتابعهم ويتابعونك ومقربينك.</p>`:"")+
+      (uploads.filter(p=>name!=="postVisibility"||(window._visFilter||"all")==="all"||(p.visibility||"public")===window._visFilter).length
+        ?uploads.filter(p=>name!=="postVisibility"||(window._visFilter||"all")==="all"||(p.visibility||"public")===window._visFilter).map(p=>`
+        <button class="setRow" data-one="${p.id}"><span>${esc((p.cap||"منشور").slice(0,50))}<small>${p.at?new Date(p.at).toLocaleDateString("ar"):""} · ▶ ${fmt(p.views||0)}</small></span>
+        <span class="setState ${(name==="postComments"?p.commentsOff:name==="postReuse"?p.allowReuse===false:false)?"off":""}">${
+          name==="postVisibility"?visName(p.visibility||"public")
+          :name==="postComments"?(p.commentsOff?"مقفلة":"مفتوحة")
+          :(p.allowReuse===false?"مقفلة":"مسموحة")}</span></button>`).join("")
+        :`<div class="empty">لسا ما نشرت شي.</div>`));
+    $$("#subBody [data-vfilter]").forEach(b=>b.onclick=()=>{window._visFilter=b.dataset.vfilter;openSetting(name)});
+    $$("#subBody [data-one]").forEach(b=>b.onclick=async()=>{
+      const p=uploads.find(x=>x.id===b.dataset.one);if(!p)return;
+      try{await api("/api/lamha/posts/"+p.id+"/edit",{method:"POST",body:JSON.stringify(
+        name==="postVisibility"?{visibility:(p.visibility||"public")==="public"?"friends":p.visibility==="friends"?"private":"public"}
+        :name==="postComments"?{commentsOff:!p.commentsOff}:{allowReuse:p.allowReuse===false})});
+        toast("تم ✓");await loadFeed(true);openSetting(name);
+      }catch(e){toast(e.status===404?"الخادم الحي لسا قديم، يشتغل أول ما يتحدث":e.message)}});
+    return;
+  }
+  if(name==="liveSettings"){
+    subOpen("🔴 LIVE — البث المباشر",`
+      <button class="setRow" id="liveEvents"><span>📅 أحداث LIVE<small>البثوث الحية الآن من ناس حقيقيين</small></span><span>‹</span></button>
+      <button class="setRow" data-goto="liveRecordings"><span>⏺ تسجيلات البث</span><span>‹</span></button>
+      <button class="primary" id="liveOpenNow">🔴 افتح بثك المباشر</button>
+      <p style="color:#8a8b91;line-height:1.8">البث صوت وصورة مباشرة بين الجوالات، والخادم المجاني يوصل التعريف بس ولا يسجّل. قد ما يتصل في بعض الشبكات لأن خادم الترحيل بفلوس.</p>`);
+    $("#liveOpenNow").onclick=()=>openLive();
+    $$("#subBody [data-goto]").forEach(b=>b.onclick=()=>openSetting(b.dataset.goto));
+    $("#liveEvents").onclick=()=>{
+      subOpen("📅 أحداث LIVE",liveRooms.length?liveRooms.map(l=>`
+        <div class="setRow"><span>🔴 ${esc(l.title||"بث مباشر")}<small>@${esc(l.host)} · 👁 ${fmt(l.viewers||0)} مشاهد</small></span></div>`).join("")
+        :`<div class="empty">ما في بثوث حية الآن. افتح بثك ويظهر هنا للناس.</div>`)};
     return;
   }
   if(name==="account"){
     if(needAuth())return;
+    /* Mohammed's settings video: الحساب rows, Lamha identity */
     subOpen("👤 الحساب",`
-      <div class="setRow"><span>معلومات الحساب<small>${esc(serverMe.name)} · @${esc(serverMe.handle)}</small></span></div>
-      <div class="setRow"><span>${serverMe.googleLinked?"G مرتبط بجوجل ✓":"G جوجل لسا ما ارتبط بحسابك"}<small>${serverMe.googleLinked?"تقدر تدخل بحساب جوجل نفسه من زر جوجل":"اربطه من زر جوجل في شاشة الحساب بنفس بريدك"}</small></span></div>
-      <button class="setRow" id="accEdit"><span>✏️ تعديل الملف وصورتي</span><span>‹</span></button>
-      <label>${serverMe.passwordSet===false?"حسابك من جوجل: تقدر تحط كلمة سر للمحة (اختياري)":"كلمة السر الحالية"}</label><input class="field" id="oldPass" type="password" ${serverMe.passwordSet===false?"disabled placeholder=\"ما تحتاج كلمة سر حالية\"":""}>
-      <label>كلمة السر الجديدة (6 أحرف على الأقل)</label><input class="field" id="newPass" type="password">
-      <button class="primary" id="changePassBtn">غيّر كلمة السر</button><div style="height:8px"></div>
-      <button class="ghost" id="exportBtn">⬇ تنزيل بياناتك</button><div style="height:8px"></div>
-      <div class="setRow"><span>مفتاح المرور / التحقق / حساب تجاري / توريث الحساب<small>لسا ما انبنت في لمحة، بصراحة</small></span></div>
-      <label>${serverMe.passwordSet===false?"حذف الحساب نهائيًا — اكتب «حذف»":"حذف الحساب نهائيًا — اكتب كلمة مرورك"}</label><input class="field" id="delPass" type="password">
-      <button class="primary" id="deleteAccountBtn" style="background:#e8324a;color:#fff">تعطيل الحساب أو حذفه نهائيًا</button>
-      <p style="color:var(--mut)">الحذف يمسح حسابك ومنشوراتك من الخادم ولا يرجع.</p>`);
-    $("#accEdit").onclick=()=>{$("#subWrap").classList.remove("open");showPage("profile");openEdit()};
-    $("#changePassBtn").onclick=async()=>{try{
-      await api("/api/lamha/password",{keepAuth:true,method:"POST",body:JSON.stringify({old:$("#oldPass").value,new:$("#newPass").value})});
-      const acc=savedAccount();if(acc&&serverMe&&acc.handle===serverMe.handle){acc.password=$("#newPass").value;persistSavedAccounts([acc,...savedAccounts().filter(a=>a.handle!==acc.handle)])}toast("اتغيرت كلمة سرك وانحفظت ✓")}catch(e){toast(e.message)}};
+      <button class="setRow" data-goto="accountInfo"><span>ℹ️ معلومات الحساب<small>${esc(serverMe.name)} · @${esc(serverMe.handle)}</small></span><span>‹</span></button>
+      <button class="setRow" data-goto="passwordPage"><span>🔑 كلمة السر</span><span>‹</span></button>
+      <button class="setRow" data-goto="passkey"><span>🖐 مفتاح المرور<small>دخول ببصمة الجوال أو وجهه بدل كلمة السر</small></span><span>‹</span></button>
+      <button class="setRow" data-goto="verification"><span>✅ التحقق<small>احرص على إكمال التحقق لبناء الثقة والمصداقية</small></span><span>‹</span></button>
+      <button class="setRow" data-goto="business"><span>🏪 التحويل إلى حساب تجاري موثق<small>${mySettings.businessAccount?"حسابك تجاري ✓":"أنت تستخدم حاليًا حسابًا شخصيًا"}</small></span><span>‹</span></button>
+      <button class="setRow" data-goto="heir"><span>🧭 توريث الحساب<small>خطط مسبقًا لكيفية إدارة حسابك</small></span><span>‹</span></button>
+      <button class="setRow" id="exportBtn"><span>⬇ تنزيل بياناتك<small>احصل على نسخة من بياناتك في لمحة</small></span><span>‹</span></button>
+      <button class="setRow" data-goto="deleteAccountPage"><span>🚫 تعطيل الحساب أو حذفه</span><span>‹</span></button>`);
+    $$("#subBody [data-goto]").forEach(b=>b.onclick=()=>openSetting(b.dataset.goto));
     $("#exportBtn").onclick=async()=>{try{
       const d=await api("/api/lamha/export");
       const blob=new Blob([JSON.stringify(d,null,2)],{type:"application/json"});
       const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="lamha-my-data.json";a.click();
       toast("نزلت بياناتك ⬇")}catch(e){toast(e.message)}};
+    return;
+  }
+  if(name==="accountInfo"){
+    if(needAuth())return;
+    subOpen("ℹ️ معلومات الحساب",`
+      <div class="setRow"><span>الاسم<small>يتعدّل من إعدادات الشخصية بس</small></span><b>${esc(serverMe.name)}</b></div>
+      <div class="setRow"><span>اسم المستخدم</span><b>@${esc(serverMe.handle)}</b></div>
+      <div class="setRow"><span>البريد الإلكتروني<small>لحساب واحد فقط، بلا تكرار، ولا يظهر للناس</small></span><b>${esc(serverMe.email||"—")}</b></div>
+      <div class="setRow"><span>جوجل</span><b>${serverMe.googleLinked?"مرتبط ✓":"مو مرتبط"}</b></div>
+      <div class="setRow"><span>الدولة واللغة</span><b>${esc(globalLabel(serverMe)||"—")}</b></div>
+      <div class="setRow"><span>انعمل الحساب</span><b>${serverMe.createdAt?new Date(serverMe.createdAt).toLocaleDateString("ar"):"—"}</b></div>
+      <button class="setRow" id="accEdit"><span>✏️ تعديل الملف وصورتي</span><span>‹</span></button>`);
+    $("#accEdit").onclick=()=>{$("#subWrap").classList.remove("open");showPage("profile");openEdit()};
+    return;
+  }
+  if(name==="passwordPage"){
+    if(needAuth())return;
+    subOpen("🔑 كلمة السر",`
+      <label>${serverMe.passwordSet===false?"حسابك من جوجل: تقدر تحط كلمة سر للمحة (اختياري)":"كلمة السر الحالية"}</label><input class="field" id="oldPass" type="password" ${serverMe.passwordSet===false?"disabled placeholder=\"ما تحتاج كلمة سر حالية\"":""}>
+      <label>كلمة السر الجديدة (6 أحرف على الأقل)</label><input class="field" id="newPass" type="password">
+      <button class="primary" id="changePassBtn">غيّر كلمة السر</button>
+      <p style="color:#8a8b91">كلمة مرورك ما تنحفظ كنص واضح؛ الخادم يحفظها مجزّأة.</p>`);
+    $("#changePassBtn").onclick=async()=>{try{
+      await api("/api/lamha/password",{keepAuth:true,method:"POST",body:JSON.stringify({old:$("#oldPass").value,new:$("#newPass").value})});
+      const acc=savedAccount();if(acc&&serverMe&&acc.handle===serverMe.handle){acc.password=$("#newPass").value;persistSavedAccounts([acc,...savedAccounts().filter(a=>a.handle!==acc.handle)])}toast("اتغيرت كلمة سرك وانحفظت ✓")}catch(e){toast(e.message)}};
+    return;
+  }
+  if(name==="deleteAccountPage"){
+    if(needAuth())return;
+    subOpen("🚫 تعطيل الحساب أو حذفه",`
+      <p style="line-height:1.8">الحذف يمسح حسابك ومنشوراتك من الخادم ولا يرجع. تعطيل مؤقت لسا ما انبنى بصراحة؛ الموجود الحذف النهائي.</p>
+      <label>${serverMe.passwordSet===false?"اكتب «حذف»":"اكتب كلمة مرورك"}</label><input class="field" id="delPass" type="password">
+      <button class="primary" id="deleteAccountBtn" style="background:#e8324a;color:#fff">حذف الحساب نهائيًا</button>`);
     $("#deleteAccountBtn").onclick=async()=>{
       if(!confirm("متأكد؟ بينحذف حسابك ومنشوراتك نهائيًا."))return;
       try{const delHandle=serverMe&&serverMe.handle;
@@ -3235,43 +3718,195 @@ async function openSetting(name){
       }catch(e){toast(e.message)}};
     return;
   }
-  if(name==="analytics"){
+  if(name==="verification"){
     if(needAuth())return;
-    subOpen("📊 التحليلات","أجيب أرقامك الحقيقية…");
-    try{const d=await api("/api/lamha/analytics");const a=d.analytics;
-      subOpen("📊 التحليلات",`<div class="stats" style="color:#fff">
-        <div><b>${fmt(a.posts)}</b><span>منشورات</span></div>
-        <div><b>${fmt(a.views)}</b><span>مشاهدات</span></div>
-        <div><b>${fmt(a.likes)}</b><span>إعجاب</span></div></div>
-        <div class="stats" style="color:#fff">
-        <div><b>${fmt(a.comments)}</b><span>تعليقات</span></div>
-        <div><b>${fmt(a.followers)}</b><span>متابعون</span></div>
-        <div><b>${fmt(a.following)}</b><span>أتابع</span></div></div>
-        <p style="color:var(--mut)">أرقام حقيقية من الخادم، لا وهمية. مشاهدتك لمنشورك ما تنحسب.</p>`);
-    }catch(e){subOpen("📊 التحليلات",`<div class="empty">الخادم الحي لسا قديم أو نايم.<br>أرقامك في حسابك: منشورات ${uploads.length} · إعجاب ${uploads.reduce((n,p)=>n+p.likes,0)}</div>`)}
+    subOpen("✅ التحقق",`
+      <div style="text-align:center;padding:8px 0"><div style="font-size:54px">✅</div>
+      <h3 style="margin:6px 0">احرص على إكمال التحقق<br>لبناء الثقة والمصداقية</h3></div>
+      <div class="setRow"><span>احصل على شارة التحقق<small>اظهر أن حسابك أصلي وبارز</small></span><span>✔</span></div>
+      <div class="setRow"><span>عزّز ثقة الجمهور<small>امنح الناس الثقة في حسابك</small></span><span>🛡</span></div>
+      <p style="color:#8a8b91;line-height:1.8">بصراحة: ما في شارة تحقق جاهزة تنعطى تلقائيًا. اضغط «البدء» وطلبك يوصل لمساعد محمد في الدعم ويراجعه، والشارة ما تظهر إلا بعد مراجعة حقيقية — لا شارة وهمية.</p>
+      <button class="primary" id="verifyStart">البدء</button>`);
+    $("#verifyStart").onclick=async()=>{
+      try{const d=await api("/api/lamha/support",{keepAuth:true,method:"POST",body:JSON.stringify({
+        category:"طلب تحقق حساب",message:"أطلب تحقق حسابي @"+serverMe.handle+" في لمحة وبناء الثقة والمصداقية.",
+        steps:"من الإعدادات ← الحساب ← التحقق",diagnostics:{appVersion:LAMHA_APP_VERSION,page:"verification"}})});
+        toast("وصل طلب التحقق ✓ رقمه "+d.ticket.id+" وتابعه في الدعم والمساعدة");
+      }catch(e){toast(e.status===404?"الخادم الحي لسا قديم، طلب التحقق يوصل أول ما يتحدث":"ما رد الخادم، جرّب مرة ثانية")}};
     return;
   }
-  if(name==="blocked"||name==="closeFriends"){
+  
+if(name==="analytics"){
     if(needAuth())return;
-    const list=(name==="blocked"?(serverMe.blocked||[]):(serverMe.closeFriends||[]));
-    subOpen(name==="blocked"?"🚫 الحسابات المحظورة":"⭐ الأصدقاء المقربون",
+    /* Mohammed's settings video: التحليلات tabs + ranges, real numbers only */
+    const tab=window._anaTab||"overview", range=window._anaRange||7;
+    const since=Date.now()-range*86400000;
+    const mine=uploads.filter(p=>(p.at||0)>=since);
+    const sum=(list,k)=>list.reduce((n,p)=>n+(p[k]||0),0);
+    const top=[...mine].sort((a,b)=>(window._anaSort==="likes"?(b.likes-a.likes):window._anaSort==="new"?(b.at-a.at):((b.views||0)-(a.views||0)))).slice(0,10);
+    const tabs=[["inspire","الإلهام"],["overview","نظرة عامة"],["content","المحتوى"],["viewers","المشاهدون"],["followers","متابعون"]];
+    let body=`<div class="anaTabs">${tabs.map(t=>`<button data-anatab="${t[0]}" class="${tab===t[0]?"on":""}">${t[1]}</button>`).join("")}</div>
+      <div class="chipRow">${[7,28,60,365].map(d=>`<button data-anarange="${d}" class="${range===d?"on":""}">${d===365?"365 يومًا":d+" أيام"}</button>`).join("")}</div>`;
+    if(tab==="inspire"){
+      const tags={};posts.forEach(p=>String(p.tags||"").split(/\s+/).filter(x=>x.startsWith("#")).forEach(t=>tags[t]=(tags[t]||0)+1));
+      const hot=Object.entries(tags).sort((a,b)=>b[1]-a[1]).slice(0,10);
+      body+=`<h3 style="text-align:right">موضوعات رائجة في لمحة الآن</h3>`+(hot.length
+        ?hot.map(h=>`<div class="setRow"><span>${esc(h[0])}</span><b>${fmt(h[1])} منشور</b></div>`).join("")
+        :`<div class="empty">لسا ما في وسوم حقيقية كفاية في لمحة.</div>`)
+        +`<p style="color:#8a8b91">من وسوم منشورات الناس الحقيقية هنا، لا أرقام من منصة ثانية.</p>`;
+    }else if(tab==="viewers"||tab==="followers"){
+      body+=`<div class="stats" style="color:#161823">
+        <div><b>${fmt(serverMe.followers||0)}</b><span>إجمالي المتابعين</span></div>
+        <div><b>${fmt(sum(uploads,"views"))}</b><span>مشاهدات منشوراتك</span></div>
+        <div><b>${fmt(serverMe.following||0)}</b><span>أتابع</span></div></div>
+        <p style="color:#8a8b91;line-height:1.8">بصراحة: لمحة ما تجمع جنس المشاهدين ولا أعمارهم ولا مواقعهم، فما أرسم لك رسمًا وهميًا. الأرقام فوق حقيقية من الخادم.</p>`;
+    }else{
+      body+=`<div class="stats" style="color:#161823">
+        <div><b>${fmt(mine.length)}</b><span>منشورات ${range} أيام</span></div>
+        <div><b>${fmt(sum(mine,"views"))}</b><span>مشاهدات</span></div>
+        <div><b>${fmt(sum(mine,"likes"))}</b><span>إعجاب</span></div></div>
+        <h3 style="text-align:right">أفضل المنشورات</h3>
+        <div class="chipRow">${[["views","الأكثر مشاهدة"],["new","آخر المشاهدين الجدد"],["likes","الأكثر إعجابًا"]].map(x=>
+          `<button data-anasort="${x[0]}" class="${(window._anaSort||"views")===x[0]?"on":""}">${x[1]}</button>`).join("")}</div>`
+        +(top.length?top.map((p,i)=>`<div class="setRow"><span>${i+1}. ${esc((p.cap||"منشور").slice(0,45))}<small>${p.at?new Date(p.at).toLocaleDateString("ar"):""}</small></span><b>▶ ${fmt(p.views||0)} · ♥ ${fmt(p.likes||0)}</b></div>`).join("")
+        :`<div class="empty">ما نشرت شي في آخر ${range} أيام.</div>`)
+        +`<p style="color:#8a8b91">أرقام حقيقية من الخادم، لا وهمية. المشاهدة تنحسب عند تشغيل الفيديو مرة في كل فتح للتطبيق.</p>`;
+    }
+    subOpen("📊 التحليلات",body);
+    $$("#subBody [data-anatab]").forEach(b=>b.onclick=()=>{window._anaTab=b.dataset.anatab;openSetting("analytics")});
+    $$("#subBody [data-anarange]").forEach(b=>b.onclick=()=>{window._anaRange=Number(b.dataset.anarange);openSetting("analytics")});
+    $$("#subBody [data-anasort]").forEach(b=>b.onclick=()=>{window._anaSort=b.dataset.anasort;openSetting("analytics")});
+    return;
+  }
+  
+if(name==="blocked"||name==="closeFriends"||name==="muted"){
+    if(needAuth())return;
+    const list=(name==="blocked"?(serverMe.blocked||[]):name==="muted"?(serverMe.muted||[]):(serverMe.closeFriends||[]));
+    subOpen(name==="blocked"?"🚫 الحسابات المحظورة":name==="muted"?"🔇 الحسابات المكتومة":"⭐ الأصدقاء المقربون",
       (list.length?list.map(h=>`<div class="setRow"><span>@${esc(h)}</span>
-        <button class="setState off" data-un="${esc(h)}">${name==="blocked"?"إلغاء الحظر":"إزالة"}</button></div>`).join("")
-       :`<div class="empty">${name==="blocked"?"ما حظرت أحد. الحظر من صفحة أي حساب.":"لسا ما عندك أصدقاء مقربون. ضيفهم من صفحة حسابهم ⭐، وهم يقدرون يشوفون حسابك إذا سوّيته خاصًا."}</div>`)
-      +`<p style="color:var(--mut)">${name==="blocked"?"المحظور ما يشوف منشوراتك ولا يعلّق ولا يتابعك، وأنت ما تشوف منشوراته.":""}</p>`);
+        <button class="setState off" data-un="${esc(h)}">${name==="blocked"?"إلغاء الحظر":name==="muted"?"إلغاء الكتم":"إزالة"}</button></div>`).join("")
+       :`<div class="empty">${name==="blocked"?"ما حظرت أحد. الحظر من صفحة أي حساب.":name==="muted"?"ما كتمت أحد. الكتم يخفي منشوراته من عندك بس، وهو ما يدري.":"لسا ما عندك أصدقاء مقربون. ضيفهم من صفحة حسابهم ⭐، وهم يقدرون يشوفون حسابك إذا سوّيته خاصًا."}</div>`)
+      +`<p style="color:var(--mut)">${name==="blocked"?"المحظور ما يشوف منشوراتك ولا يعلّق ولا يتابعك، وأنت ما تشوف منشوراته.":name==="muted"?"المكتوم منشوراته ما تظهر لك، وتقدر تلغي الكتم أي وقت.":""}</p>`);
     $$("#subBody [data-un]").forEach(b=>b.onclick=async()=>{try{
-      const d=await api(name==="blocked"?"/api/lamha/block":"/api/lamha/close-friend",
+      const d=await api(name==="blocked"?"/api/lamha/block":name==="muted"?"/api/lamha/mute":"/api/lamha/close-friend",
         {method:"POST",body:JSON.stringify({handle:b.dataset.un})});
       serverMe=d.me;store.set("serverMe",serverMe);toast("تم ✓");openSetting(name);loadFeed(true);
     }catch(e){toast(e.message)}});
     return;
   }
   const pages={
-    contentPrefs:["🎯 تفضيلات المحتوى",toggleRow("followingFirst","اللي أتابعهم أولًا","منشورات من تتابعهم تظهر قبل غيرها في «لك»")+toggleRow("dataSaver","توفير البيانات","الفيديوهات ما تتحمل كاملة قبل ما توصلها")],
-    notifications:["🔔 الإشعارات",toggleRow("notifyLike","إعجاب بمنشوراتي")+toggleRow("notifyComment","تعليق على منشوراتي")+toggleRow("notifyFollow","متابع جديد")+toggleRow("notifyLive","بث مباشر من اللي أتابعهم")+`<p style="color:var(--mut)">الإشعارات تظهر في صندوق الوارد داخل لمحة. إشعارات الجوال والمتجر مغلق لسا ما انبنت.</p>`],
-    wellbeing:["⏳ الوقت والرفاهية",`<p>وقتك في لمحة اليوم: <b>${Math.round((Date.now()-sessionStart)/60000)} دقيقة</b> في هذه الجلسة.</p>`+toggleRow("wellbeingRemind","ذكّرني آخذ استراحة","تنبيه داخل التطبيق بعد 30 دقيقة")],
-    family:["👨‍👩‍👧 ربط الحسابات للعائلة",NOT_BUILT("ربط العائلة")],
-    security:["🛡 الأمان والأذونات",`<ul><li>كلمة مرورك مجزّأة في الخادم ولا تظهر لأحد.</li><li>الكاميرا والميكروفون يُطلبان بس عند فتح بث مباشر.</li><li>الصور والفيديو يُطلبان بس عند اختيار ملف للنشر أو صورة حسابك.</li><li>ما نجمع موقعك ولا جهات اتصالك.</li></ul><button class="ghost" id="secPass">غيّر كلمة السر من «الحساب»</button>`],
+    contentPrefs:["🎯 تفضيلات المحتوى",
+      `<button class="setRow" data-goto="keywordFilters"><span>🚫 تصفية الكلمات الرئيسية<small>منشورات فيها كلماتك ما تظهر لك</small></span><b>${(mySettings.keywordFilters||[]).length} ‹</b></button>
+       <button class="setRow" data-goto="restricted"><span>☂ وضع تقييد المحتوى</span><b>${mySettings.restrictedMode?"شغال":"إيقاف تشغيل"} ‹</b></button>
+       <button class="setRow" data-goto="science"><span>💡 صفحة العلوم والتقنية</span><b>${mySettings.sciencePage?"شغال":"إيقاف تشغيل"} ‹</b></button>
+       <button class="setRow" data-goto="topics"><span>🏷 إدارة الموضوعات<small>${(mySettings.topics||[]).join("، ")||"اختر موضوعاتك وتظهر أولًا"}</small></span><span>‹</span></button>
+       <button class="setRow" id="refreshForYou"><span>🔄 تحديث صفحة لك<small>صفحة «لك» تبدأ من جديد بلا تفضيلات موضوعات</small></span><span>‹</span></button>
+       <button class="setRow" data-goto="muted"><span>🔇 الحسابات المكتومة</span><span>‹</span></button>`+
+      toggleRow("followingFirst","اللي أتابعهم أولًا","منشورات من تتابعهم تظهر قبل غيرها في «لك»")],
+    notifications:["🔔 الإشعارات",toggleRow("notifyLike","إعجاب بمنشوراتي")+toggleRow("notifyComment","تعليق على منشوراتي")+toggleRow("notifyFollow","متابع جديد")+toggleRow("notifyLive","بث مباشر من اللي أتابعهم")+`<p style="color:#8a8b91">الإشعارات تظهر في صندوق الوارد داخل لمحة. إشعارات الجوال والتطبيق مغلق لسا ما انبنت.</p>`],
+    keywordFilters:["🚫 تصفية الكلمات الرئيسية",
+      `<p style="color:#8a8b91;line-height:1.8">أي منشور فيه كلمة من كلماتك ما يظهر لك في «لك». منشوراتك أنت ما تنحجب عنك.</p>
+       <label>كلمة جديدة</label><input class="field" id="kwInput" maxlength="30" placeholder="مثال: إعلان">
+       <button class="primary" id="kwAdd">أضف الكلمة</button><div style="height:10px"></div>`+
+      ((mySettings.keywordFilters||[]).length?(mySettings.keywordFilters||[]).map(k=>
+        `<div class="setRow"><span>${esc(k)}</span><button class="setState off" data-kwdel="${esc(k)}">حذف</button></div>`).join("")
+        :`<div class="empty">لسا ما عندك كلمات مصفّاة.</div>`)],
+    restricted:["☂ وضع تقييد المحتوى",
+      `<div style="text-align:center;padding:10px 0"><div style="font-size:52px">☂</div>
+       <h3>وضع تقييد المحتوى: ${mySettings.restrictedMode?"يعمل":"لا يعمل"}</h3></div>
+       <p style="line-height:1.9">الحد من المحتوى الذي قد لا يكون مريحًا لجميع الجماهير. عند تشغيله، المنشورات اللي عليها بلاغات ما تظهر لك، ورقابة لمحة تحظر السبّ والمحتوى غير اللائق وانتهاك الخصوصية تلقائيًا أصلًا.</p>
+       <p style="color:#8a8b91">يمكنك في أي وقت تشغيل الإعداد أو إيقاف تشغيله.</p>
+       <button class="primary" id="restrictedToggle">${mySettings.restrictedMode?"إيقاف تشغيل":"تشغيل"}</button>`],
+    science:["💡 صفحة العلوم والتقنية",
+      `<div style="text-align:center;padding:10px 0"><div style="font-size:52px">💡</div>
+       <h3>صفحة العلوم والتقنية</h3></div>
+       <p style="line-height:1.9">احصل على صفحة تظهر فيديوهات ذات صلة بمجالات العلوم والتكنولوجيا والهندسة والرياضيات أولًا في «لك».</p>
+       <p style="color:#8a8b91">يمكنك تشغيلها وإيقاف تشغيلها في أي وقت.</p>
+       <button class="primary" id="scienceToggle">${mySettings.sciencePage?"إيقاف تشغيل":"تشغيل"}</button>`],
+    topics:["🏷 إدارة الموضوعات",
+      `<p style="color:#8a8b91">اختر موضوعاتك، والمنشورات اللي فيها موضوعاتك تظهر أولًا في «لك».</p>
+       <div class="chipRow" style="flex-wrap:wrap;overflow:visible">${["علوم وتقنية","رياضة","طبخ","سفر","ألعاب","فن","تعليم","أخبار","كوميديا","طبيعة"].map(t=>
+        `<button data-topic="${t}" class="${(mySettings.topics||[]).includes(t)?"on":""}">${t}</button>`).join("")}</div>`],
+    wellbeing:["⏳ الوقت والرفاهية",wellbeingHTML()],
+    family:["👨‍👩‍👧 ربط الحسابات للعائلة",
+      `<div style="text-align:center;padding:6px 0"><div style="font-size:52px">🏠</div>
+       <h3 style="margin:6px 0">ربط الحسابات للعائلة</h3>
+       <p style="color:#8a8b91;line-height:1.8">اربط حسابات عائلتك الحقيقية في لمحة عشان تتابعهم وتشوف منشوراتهم أولًا. بصراحة: الربط هنا للمتابعة بس، ما يعطيك تحكمًا في حساباتهم ولا يقيّد وقتهم.</p></div>
+       <div class="setRow"><span>${esc((serverMe&&serverMe.name)||"زائر")}<small>@${esc((serverMe&&serverMe.handle)||"")}</small></span><b>حسابك</b></div>`+
+      ((mySettings.familyAccounts||[]).map(h=>
+        `<div class="setRow"><span>@${esc(h)}</span><button class="setState off" data-famdel="${esc(h)}">فك الربط</button></div>`).join(""))+
+      `<label>إضافة حساب عائلة (@المعرّف)</label><input class="field" id="famInput" maxlength="40" placeholder="@المعرّف">
+       <button class="primary" id="famAdd">＋ إضافة حساب</button><div style="height:8px"></div>
+       <button class="setRow" data-goto="familyTips"><span>💡 أفضل 5 نصائح للآباء</span><span>‹</span></button>`],
+    familyTips:["💡 أفضل 5 نصائح للآباء",
+      `<ol style="line-height:2"><li>تابع حسابات عائلتك وشوف وش ينشرون.</li>
+       <li>فعّل «وضع تقييد المحتوى» من تفضيلات المحتوى.</li>
+       <li>صفِّ الكلمات اللي ما تبغاها تظهر.</li>
+       <li>سوِّ الحساب خاصًا من الخصوصية.</li>
+       <li>راجع «الوقت والرفاهية» وخذوا استراحات.</li></ol>`],
+    security:["🛡 الأمان والأذونات",
+      `<div class="setGroup" style="color:#8a8b91">الأمان</div>
+       <button class="setRow" data-goto="securityAlerts"><span>🔔 تنبيهات الأمان</span><span>‹</span></button>
+       <button class="setRow" data-goto="securityCheck"><span>✅ فحص الأمان</span><span>‹</span></button>
+       <button class="setRow" data-goto="devices"><span>📱 أجهزتك</span><span>‹</span></button>
+       <button class="setRow" data-goto="twoFactor"><span>🔐 التحقق بخطوتين</span><b>لسا ما انبنى ‹</b></button>
+       <button class="setRow" id="saveLoginToggle"><span>💾 حفظ معلومات تسجيل الدخول<small>سجّل دخولك على هذا الجهاز دون الحاجة إلى إدخال معلوماتك كل مرة</small></span><span class="setState ${store.get("saveLogin",true)?"":"off"}">${store.get("saveLogin",true)?"شغال":"مقفل"}</span></button>
+       <button class="setRow" data-goto="recoveryFriend"><span>🤝 مساعدة الأصدقاء في استعادة الحسابات</span><span>‹</span></button>
+       <div class="setGroup" style="color:#8a8b91">الأذونات</div>
+       <button class="setRow" data-goto="appPermissions"><span>🎛 أذونات التطبيقات والخدمات</span><span>‹</span></button>
+       <button class="setRow" data-goto="browserSettings"><span>🌐 إعدادات المتصفح</span><span>‹</span></button>`],
+    securityAlerts:["🔔 تنبيهات الأمان",securityAlertsHTML()],
+    securityCheck:["✅ فحص الأمان",securityCheckHTML()],
+    devices:["📱 أجهزتك",
+      `<div class="setRow"><span>هذا الجوال<small>${esc((navigator.userAgent||"").slice(0,60))}</small></span><b>الآن ✓</b></div>
+       <div class="setRow"><span>حسابات محفوظة على هذا الجوال</span><b>${savedAccounts().length} من 3</b></div>
+       <p style="color:#8a8b91;line-height:1.8">بصراحة: الخادم المجاني ما يتتبع أجهزتك الثانية ولا جلساتها، فما أرسم لك قائمة أجهزة وهمية. تسجيل الخروج من هنا ينهي جلستك على هذا الجوال.</p>
+       <button class="ghost" id="devicesLogout">تسجيل الخروج من هذا الجوال</button>`],
+    twoFactor:["🔐 التحقق بخطوتين",
+      `<div class="empty"><div class="big">🔐</div>التحقق بخطوتين لسا ما انبنى في لمحة، بصراحة.<br>اللي يحمي حسابك الآن: كلمة سر مجزّأة، ودخول جوجل، وحفظ حسابك على جوالك بس.</div>
+       <button class="setRow" data-goto="passwordPage"><span>🔑 غيّر كلمة السر</span><span>‹</span></button>`],
+    passkey:["🖐 مفتاح المرور",
+      `<div class="empty"><div class="big">🖐</div>مفتاح المرور ببصمة الجوال أو وجهه لسا ما انبنى في لمحة، بصراحة.<br>دخولك الآن بكلمة السر أو بجوجل، وحسابك محفوظ على جوالك فما تكتبه كل مرة.</div>`],
+    business:["🏪 التحويل إلى حساب تجاري موثق",
+      `<p style="line-height:1.9">أنت تستخدم حاليًا حسابًا ${mySettings.businessAccount?"تجاريًا":"شخصيًا"}. التحويل إلى حساب تجاري يوثّق نشاطك ويعطيك أدوات المبدعين والتحليلات.</p>
+       <p style="color:#8a8b91;line-height:1.8">بصراحة: ما في دفع ولا إعلانات مدفوعة في لمحة، والتوثيق بالشارة يحتاج مراجعة من «التحقق».</p>`+
+      toggleRow("businessAccount","حساب تجاري","ينحفظ في حسابك ويظهر في إعداداتك")],
+    heir:["🧭 توريث الحساب",
+      `<p style="line-height:1.9">خطط مسبقًا لكيفية إدارة حسابك: اختر شخصًا حقيقيًا في لمحة يكون وريث حسابك.</p>
+       <label>معرّف الوريث (@)</label><input class="field" id="heirInput" maxlength="40" value="${esc(mySettings.heirHandle||"")}" placeholder="@المعرّف">
+       <button class="primary" id="heirSave">حفظ الوريث</button>
+       <p style="color:#8a8b91;line-height:1.8">بصراحة: اختيارك ينحفظ في حسابك بس، وما ينقل الحساب تلقائيًا لأحد.</p>`],
+    recoveryFriend:["🤝 مساعدة الأصدقاء في استعادة الحسابات",
+      `<p style="line-height:1.9">اختر صديقًا حقيقيًا في لمحة يساعدك تستعيد حسابك إذا نسيت كلمة سرك.</p>
+       <label>معرّف الصديق (@)</label><input class="field" id="recInput" maxlength="40" value="${esc(mySettings.recoveryFriend||"")}" placeholder="@المعرّف">
+       <button class="primary" id="recSave">حفظ الصديق</button>
+       <p style="color:#8a8b91;line-height:1.8">بصراحة: الاختيار ينحفظ في حسابك، واستعادة كلمة السر تلقائيًا لسا ما انبنت؛ الدعم والمساعدة يقدر يساعدك.</p>`],
+    appPermissions:["🎛 أذونات التطبيقات والخدمات",
+      `<ul style="line-height:2"><li>الكاميرا والميكروفون: يُطلبان بس عند فتح بث أو تصوير.</li>
+       <li>الصور والفيديو: يُطلبان بس عند اختيار ملف للنشر أو صورة حسابك.</li>
+       <li>الإشعارات: داخل لمحة في صندوق الوارد.</li>
+       <li>الموقع وجهات الاتصال: ما نطلبها ولا نجمعها.</li></ul>
+       <p style="color:#8a8b91">تقدر تغيّر أذونات التطبيق من إعدادات جوالك ← التطبيقات ← لمحة.</p>`],
+    browserSettings:["🌐 إعدادات المتصفح",
+      `<button class="ghost" id="clearLocal3">مسح بيانات لمحة من هذا الجوال</button>
+       <p style="color:#8a8b91;line-height:1.8">يسجّل خروجك ويمسح اختياراتك المحلية. حسابك ومنشوراتك على الخادم ما تنمسح.</p>`],
+    liveRecordings:["⏺ تسجيلات البث",
+      `<div class="empty"><div class="big">⏺</div>البث المباشر ما ينسجّل في لمحة، بصراحة.<br>الصورة تنتقل بين الجوالات مباشرة والخادم المجاني ما يحفظها، فما في تسجيلات ترجع لها.</div>`],
+    wallet:["👛 المحفظة",
+      `<div class="empty"><div class="big">👛</div>ما في فلوس ولا محفظة في لمحة، بصراحة.<br>لا شراء ولا هدايا مدفوعة ولا إعلانات.</div>`],
+    qrCode:["🔳 رمز QR لديك",
+      `<div style="text-align:center;padding:10px 0"><div style="font-size:64px">🔳</div>
+       <h3 style="margin:6px 0">@${esc((serverMe&&serverMe.handle)||"")}</h3>
+       <p style="color:#8a8b91;line-height:1.8">شارك رابط حسابك ويلقاك الناس. بصراحة: رمز QR مصوّر لسا ما انبنى، الرابط يشتغل الآن.</p></div>
+       <button class="primary" id="qrCopy">نسخ رابط حسابي</button>`],
+    studio:["🎬 استوديو لمحة للمبدعين",
+      `<button class="setRow" data-goto="analytics"><span>📊 التحليلات<small>أرقامك الحقيقية وأفضل منشوراتك</small></span><span>‹</span></button>
+       <button class="setRow" data-goto="managePosts"><span>🎬 إدارة المنشورات</span><span>‹</span></button>
+       <button class="setRow" data-goto="liveSettings"><span>🔴 LIVE — البث المباشر</span><span>‹</span></button>
+       <button class="setRow" data-goto="searchInsights"><span>💡 رؤى البحث للمبدعين</span><span>‹</span></button>`],
+    searchInsights:["💡 رؤى البحث للمبدعين",searchInsightsHTML()],
+    promotion:["🔥 الترويج",
+      `<div class="empty"><div class="big">🔥</div>الترويج المدفوع لسا ما انبنى في لمحة، بصراحة.<br>ما في إعلانات ولا دفع. منشورك يوصل للناس في «لك» واكتشف.</div>`],
     private:["🔒 حساب خاص",toggleRow("private","حساب خاص","منشوراتك بس لك ولأصدقائك المقربين ولمن تتابعهم ويتابعونك")+`<p style="color:var(--mut)">إذا حسابك عام، أي شخص معه رابط لمحة يقدر يشوف منشوراتك.</p>`],
     commentsWho:["💬 التعليقات",whoRow("commentsWho","من يقدر يعلّق على منشوراتي")],
     mentionsWho:["@ الذكر",whoRow("mentionsWho","من يقدر يذكرني")+`<p style="color:var(--mut)">الذكر ينحفظ اختيارك؛ تنبيهات الذكر لسا ما انبنت.</p>`],
@@ -3306,7 +3941,51 @@ async function openSetting(name){
   subOpen(pg[0],pg[1]);bindSub();
   $$("#subBody [data-goto]").forEach(b=>b.onclick=()=>openSetting(b.dataset.goto));
   const on=(id,fn)=>{const el=$(id);if(el)el.onclick=fn};
-  on("#secPass",()=>openSetting("account"));
+  on("#secPass",()=>openSetting("passwordPage"));
+  on("#refreshForYou",async()=>{await saveSettings({topics:[],sciencePage:false,followingFirst:false});
+    $("#subWrap").classList.remove("open");showPage("home");await loadFeed(true);toast("اتحدثت صفحة «لك» من جديد 🔄")});
+  on("#kwAdd",async()=>{const v=$("#kwInput").value.trim();if(!v)return;
+    await saveSettings({keywordFilters:[...new Set([...(mySettings.keywordFilters||[]),v])].slice(0,20)});
+    openSetting("keywordFilters");toast("انضافت الكلمة، منشوراتها ما تظهر لك ✓")});
+  $$("#subBody [data-kwdel]").forEach(b=>b.onclick=async()=>{
+    await saveSettings({keywordFilters:(mySettings.keywordFilters||[]).filter(k=>k!==b.dataset.kwdel)});
+    openSetting("keywordFilters")});
+  on("#restrictedToggle",async()=>{await saveSettings({restrictedMode:!mySettings.restrictedMode});
+    openSetting("restricted");loadFeed(true)});
+  on("#scienceToggle",async()=>{await saveSettings({sciencePage:!mySettings.sciencePage});
+    openSetting("science");loadFeed(true)});
+  $$("#subBody [data-topic]").forEach(b=>b.onclick=async()=>{
+    const cur=mySettings.topics||[];
+    await saveSettings({topics:cur.includes(b.dataset.topic)?cur.filter(t=>t!==b.dataset.topic):[...cur,b.dataset.topic]});
+    openSetting("topics");loadFeed(true)});
+  on("#famAdd",async()=>{const v=$("#famInput").value.trim().replace(/^@/,"");if(!v)return;
+    if(!realAccounts.some(a=>a.handle===v))return toast("الحساب مو موجود في لمحة، تأكد من المعرّف");
+    await saveSettings({familyAccounts:[...new Set([...(mySettings.familyAccounts||[]),v])].slice(0,5)});
+    openSetting("family");toast("انربط حساب العائلة ✓")});
+  $$("#subBody [data-famdel]").forEach(b=>b.onclick=async()=>{
+    await saveSettings({familyAccounts:(mySettings.familyAccounts||[]).filter(h=>h!==b.dataset.famdel)});
+    openSetting("family")});
+  on("#heirSave",async()=>{const v=$("#heirInput").value.trim().replace(/^@/,"");
+    if(v&&!realAccounts.some(a=>a.handle===v))return toast("الحساب مو موجود في لمحة، تأكد من المعرّف");
+    await saveSettings({heirHandle:v});toast(v?"انحفظ وريث حسابك ✓":"انشال الوريث")});
+  on("#recSave",async()=>{const v=$("#recInput").value.trim().replace(/^@/,"");
+    if(v&&!realAccounts.some(a=>a.handle===v))return toast("الحساب مو موجود في لمحة، تأكد من المعرّف");
+    await saveSettings({recoveryFriend:v});toast(v?"انحفظ صديق الاستعادة ✓":"انشال الصديق")});
+  on("#saveLoginToggle",()=>{const v=!store.get("saveLogin",true);store.set("saveLogin",v);
+    if(!v){persistSavedAccounts(savedAccounts().map(a=>Object.assign({},a,{password:""})));
+      toast("أقفلت حفظ تسجيل الدخول ومسحت كلمات السر المحفوظة من جوالك")}
+    else toast("حفظ تسجيل الدخول شغال على جوالك");
+    openSetting("security")});
+  on("#devicesLogout",()=>{$("#subWrap").classList.remove("open");doLogout()});
+  on("#qrCopy",async()=>{const link="https://sanaa-rp-online.onrender.com/lamha?u="+encodeURIComponent((serverMe&&serverMe.handle)||"");
+    try{await navigator.clipboard.writeText(link);toast("اننسخ رابط حسابك ✓")}catch(e){toast(link)}});
+  on("#clearLocal3",()=>{if(!confirm("تمسح بيانات لمحة من هذا الجوال وتسجّل خروجك؟"))return;
+    Object.keys(localStorage).filter(k=>k.startsWith("lamha.")).forEach(k=>localStorage.removeItem(k));
+    toast("انمسحت بيانات هذا الجوال");setTimeout(()=>location.reload(),600)});
+  $$("#subBody [data-break]").forEach(b=>b.onclick=()=>{
+    store.set("breakUntil",Date.now()+Number(b.dataset.break)*60000);
+    toast("استراحة "+b.dataset.break+" دقيقة ⏳ بنذكّرك ترجع بعدها");
+    $("#subWrap").classList.remove("open")});
   on("#langEdit",()=>openEdit());
   on("#pbSound",()=>{toggleSound();openSetting("playback")});
   on("#pbAuto",()=>{autoplayOn=!autoplayOn;store.set("autoplayOn",autoplayOn);if(!autoplayOn)pauseAllVideos();openSetting("playback")});
@@ -3326,7 +4005,11 @@ function activityHTML(){
     :`<div class="empty">لسا ما في نشاط حقيقي على منشوراتك.</div>`;
 }
 const sessionStart=Date.now();
-setInterval(()=>{if(mySettings.wellbeingRemind&&Date.now()-sessionStart>30*60000&&!window._wellWarned){
+setInterval(()=>{const d=usageDays(),k=new Date().toISOString().slice(0,10);
+  d[k]=(d[k]||0)+1;store.set("usageDays",d);
+  if(store.get("breakUntil",0)&&Date.now()>store.get("breakUntil",0)){store.set("breakUntil",0);
+    toast("خلصت استراحتك، أهلًا بعودتك 🌿")}
+  if(mySettings.wellbeingRemind&&Date.now()-sessionStart>30*60000&&!window._wellWarned){
   window._wellWarned=true;toast("صار لك 30 دقيقة في لمحة، خذ استراحة ⏳")}},60000);
 function applyA11y(){
   document.documentElement.style.fontSize=(store.get("fontPx",16))+"px";
@@ -3347,16 +4030,18 @@ $("#settingsLogout").onclick=doLogout;
 async function toggleRelation(kind){
   if(!viewing)return;
   if(!token){$("#authWrap").classList.add("open");return toast("سجّل دخولك أولًا")}
-  try{const d=await api(kind==="block"?"/api/lamha/block":"/api/lamha/close-friend",
+  try{const d=await api(kind==="block"?"/api/lamha/block":kind==="mute"?"/api/lamha/mute":"/api/lamha/close-friend",
       {method:"POST",body:JSON.stringify({handle:viewing.handle})});
     serverMe=d.me;store.set("serverMe",serverMe);
-    toast(kind==="block"?(serverMe.blocked.includes(viewing.handle)?"حظرت @"+viewing.handle:"ألغيت حظر @"+viewing.handle)
+    toast(kind==="mute"?((serverMe.muted||[]).includes(viewing.handle)?"كتمت @"+viewing.handle+"، منشوراته ما تظهر لك":"ألغيت كتم @"+viewing.handle)
+      :kind==="block"?(serverMe.blocked.includes(viewing.handle)?"حظرت @"+viewing.handle:"ألغيت حظر @"+viewing.handle)
       :(serverMe.closeFriends.includes(viewing.handle)?"صار @"+viewing.handle+" من المقربين ⭐":"شلت @"+viewing.handle+" من المقربين"));
     openProfile(viewing.handle);loadFeed(true);
   }catch(e){toast(e.status===404?"الخادم الحي لسا قديم، الحظر والمقربون يشتغلون أول ما يتحدث":e.message)}
 }
 $("#blockBtn").onclick=()=>toggleRelation("block");
 $("#closeFriendBtn").onclick=()=>toggleRelation("close");
+$("#muteBtn").onclick=()=>toggleRelation("mute");
 /* ===== share sheet «إرسال إلى» like the video, Lamha identity ===== */
 let sharePost=null;
 function postLink(p){return "https://sanaa-rp-online.onrender.com/lamha?u="+encodeURIComponent(p.handle)}
@@ -3631,15 +4316,13 @@ function syncLiveTools(){
   $("#liveRoomCamLabel").textContent=camName(liveFacing);
   $("#livePreview").classList.toggle("mirror",liveFacing==="user");
   $("#liveVideo").classList.toggle("mirror",!!(liveState&&liveState.host)&&liveFacing==="user");
-  [["#liveMicBtn","#liveMicLabel"],["#liveMicBtn2","#liveMicLabel2"]].forEach(([b,l])=>{
-    $(b).classList.toggle("off",!liveMicOn);$(l).textContent=liveMicOn?"الميكروفون":"الميكروفون مقفل"});
-  [["#liveCamBtn","#liveCamStateLabel"],["#liveCamBtn2","#liveCamStateLabel2"]].forEach(([b,l])=>{
-    $(b).classList.toggle("off",!liveCamOn);$(l).textContent=liveCamOn?"الكاميرا":"الكاميرا مقفلة"});
-  const vis=$("#liveVisibility");
-  $("#liveVisLabel").textContent=vis.options[vis.selectedIndex].text.replace(/^\S+\s/,"");
+  $("#liveMicBtn").classList.toggle("off",!liveMicOn);
+  $("#liveMicLabel").textContent=liveMicOn?"الميكروفون":"مقفل";
+  $("#liveCamStateLabel").textContent=liveCamOn?"الكاميرا شغالة":"الكاميرا مقفلة";
   const com=$("#liveAllowComments").classList.contains("on");
-  $("#liveComBtn").classList.toggle("off",!com);
-  $("#liveComLabel").textContent=com?"التعليقات":"التعليقات مقفلة";
+  $("#liveInteractBtn").classList.toggle("off",!com);
+  const av=myAvatarSrc();
+  $("#liveSetupAvatar").innerHTML=av?`<img src="${av}" alt="">`:esc(((serverMe&&serverMe.name)||"ل")[0]);
 }
 /* Mohammed 2026-12-29: "ليش يرفض" — the preview silently failed and the
    start button was refused by the old live server. Camera opening now tries
@@ -3819,16 +4502,56 @@ function toggleLiveCam(){
   if(st)st.getVideoTracks().forEach(t=>t.enabled=liveCamOn);
   syncLiveTools();toast(liveCamOn?"الكاميرا شغالة 📷":"الكاميرا مقفلة");
 }
-$("#flipCamBtn").onclick=flipCamera;$("#flipCamBtn2").onclick=flipCamera;
-$("#liveMicBtn").onclick=toggleLiveMic;$("#liveMicBtn2").onclick=toggleLiveMic;
-$("#liveCamBtn").onclick=toggleLiveCam;$("#liveCamBtn2").onclick=toggleLiveCam;
+$("#flipCamBtn").onclick=flipCamera;
+$("#liveMicBtn").onclick=toggleLiveMic;
+$("#liveCamBtn").onclick=toggleLiveCam;
 $("#openCamBtn").onclick=startLivePreview;
 $("#liveCloseBtn").onclick=closeLiveSheet;
-$("#liveVisBtn").onclick=()=>{const v=$("#liveVisibility");
-  v.selectedIndex=(v.selectedIndex+1)%v.options.length;syncLiveTools();
-  toast("من يقدر يشوف بثي: "+$("#liveVisLabel").textContent)};
 $("#liveVisibility").onchange=syncLiveTools;
-$("#liveComBtn").onclick=()=>{$("#liveAllowComments").classList.toggle("on");syncLiveTools()};
+$("#liveInteractBtn").onclick=()=>{$("#liveAllowComments").classList.toggle("on");syncLiveTools();
+  toast($("#liveAllowComments").classList.contains("on")?"التفاعل والتعليقات مفتوحة 💬":"التعليقات مقفلة")};
+$("#liveSetupSettingsBtn").onclick=()=>{$("#liveTopics").scrollIntoView({behavior:"smooth"});
+  toast("إعدادات البث تحت: الموضوع ومن يقدر يشوف والتعليقات")};
+$("#liveSupportBtn").onclick=()=>toast("الدعم والشكاوى في الإعدادات ← الدعم والمساعدة وبرنامج الشكاوى، وتوصل مساعد محمد");
+$("#liveFansBtn").onclick=()=>{
+  const f=(serverMe&&serverMe.followers)||0;
+  toast(f?("مجتمع معجبينك: "+f+" متابع حقيقي 🤝"):"مجتمع المعجبين يبدأ بأول متابع حقيقي لك 🤝")};
+$("#livePromoBtn").onclick=()=>toast("الترويج المدفوع لسا ما انبنى في لمحة، وبثك يظهر للناس في لمحة بلا فلوس");
+$("#liveModeVoice").onclick=()=>toast("الدردشة الصوتية لسا ما انبنت، البث بالكاميرا شغال الآن");
+$("#liveModeStudio").onclick=()=>{$("#liveList").scrollIntoView({behavior:"smooth"});toast("بثوث حية الآن تحت، اضغط أي بث وادخله")};
+$("#liveTabCam").onclick=()=>{closeLiveSheet();openStudio()};
+$("#liveTabCreate").onclick=()=>{closeLiveSheet();$("#uploadWrap").classList.add("open")};
+const LIVE_GOALS=["هدف البث","هدف: 10 مشاهدين","هدف: 50 مشاهدًا","هدف: 100 مشاهد","هدف: ضيف معي في البث"];
+let liveGoalIdx=store.get("liveGoalIdx",0);
+function syncLiveGoal(){$("#liveGoalBtn").textContent="◎ "+LIVE_GOALS[liveGoalIdx]}
+$("#liveGoalBtn").onclick=()=>{liveGoalIdx=(liveGoalIdx+1)%LIVE_GOALS.length;store.set("liveGoalIdx",liveGoalIdx);syncLiveGoal()};
+syncLiveGoal();
+/* effects like the video's المؤثرات/تجميل, Lamha filters on his preview;
+   viewers receive the camera track itself, so the filter is preview-only
+   and the row says so plainly */
+const LIVE_FX=[["طبيعي",""],["تجميل","brightness(1.12) saturate(1.15) contrast(.96)"],["دافئ","sepia(.35) saturate(1.3)"],
+  ["بارد","hue-rotate(18deg) saturate(1.1)"],["مشرق","brightness(1.25) contrast(1.08)"],["أبيض وأسود","grayscale(1)"]];
+let liveFxIdx=0;
+function renderLiveFx(row){
+  row.innerHTML=LIVE_FX.map((f,i)=>`<button data-fx="${i}" class="${i===liveFxIdx?"on":""}">${f[0]}</button>`).join("")+
+    `<span style="color:#fffc;font-size:12px;font-weight:800">التأثير على معاينتك</span>`;
+  row.querySelectorAll("[data-fx]").forEach(b=>b.onclick=()=>{liveFxIdx=+b.dataset.fx;
+    $("#livePreview").style.filter=LIVE_FX[liveFxIdx][1];
+    if(liveState&&liveState.host)$("#liveVideo").style.filter=LIVE_FX[liveFxIdx][1];
+    renderLiveFx(row);toast("المؤثر: "+LIVE_FX[liveFxIdx][0]+" ✨")});
+}
+$("#liveFxBtn").onclick=()=>{const r=$("#liveFxRow");r.hidden=!r.hidden;if(!r.hidden)renderLiveFx(r)};
+$("#liveBeautyBtn").onclick=()=>{liveFxIdx=liveFxIdx===1?0:1;
+  $("#livePreview").style.filter=LIVE_FX[liveFxIdx][1];
+  toast(liveFxIdx?"التجميل شغال ✨":"التجميل مقفل")};
+function shareLiveLink(){
+  const link="https://sanaa-rp-online.onrender.com/lamha";
+  const text=(liveState?"شوف بثي المباشر في لمحة 🔴 ":"تابعني في لمحة 🔴 ")+link;
+  if(navigator.share)navigator.share({title:"لمحة",text,url:link}).catch(()=>{});
+  else if(navigator.clipboard)navigator.clipboard.writeText(text).then(()=>toast("اننسخ رابط البث ↗"));
+  else toast(link);
+}
+$("#liveShareSetupBtn").onclick=shareLiveLink;
 function openLive(){
   pauseAllVideos();renderLiveList();$("#liveWrap").classList.add("open");syncLiveTools();
   startLivePreview();
@@ -3857,27 +4580,288 @@ function liveChatRender(chat){
   $("#liveChat").innerHTML=(chat||[]).map(c=>`<div><b>${esc(c.name)}:</b> ${esc(c.text)}</div>`).join("");
   $("#liveChat").scrollTop=1e9;
 }
+/* Mohammed 2026-12-30: "البث يكون نفس الي في اصوره بظبط" + video +
+   "اريد نفس اليقونات" + "الشاشة كملة" + "اقدر اطلع ناس في البث".
+   Full-screen live like his photo/video in Lamha identity: welcome and
+   guidelines overlay, host chip, notifying line, bottom icon toolbar
+   (events/share/effects/more | guest/viewers). Real guests: a viewer
+   asks to come up or the host invites a viewer; on accept the guest's
+   own camera+mic publish peer-to-peer (mesh) to host and viewers, shown
+   as tiles. Max 4 guests: every guest sends video to every phone, and
+   the free server only signals (no TURN relay, may fail on some
+   networks). No fake people, no copied assets or names. */
+function liveWelcomeText(){
+  return "مرحبًا بك في بث لمحة المباشر! استمتع بالتفاعل مع مشاهديك بشكل مباشر. "+
+    "يلزم أن يكون عمر المضيف 18 عامًا أو أكثر لبدء بث مباشر، ويلزم أن يكون عمر المشاهدين 18 عامًا أو أكثر لشحن رصيد وإرسال هدايا. "+
+    "تذكّر أن تحرص على صنع تجربة مشاهدة آمنة باتباع إرشادات مجتمع لمحة.";
+}
+function syncLiveRoomUI(){
+  if(!liveState)return;
+  $("#liveWelcome").textContent=liveState.host?liveWelcomeText():"";
+  $("#liveWelcome").hidden=!liveState.host;
+  const hostName=liveState.host?((serverMe&&serverMe.name)||"أنت"):(liveState.hostName||liveState.title||"صاحب البث");
+  $("#liveHostName").textContent=hostName;
+  const av=liveState.host?myAvatarSrc():(liveState.hostAvatar||"");
+  $("#liveHostAvatar").innerHTML=av?`<img src="${av}" alt="">`:esc((hostName||"ل")[0]);
+  $("#liveNotifyText").textContent=liveState.host?
+    "جارٍ إشعار متابعيك أنك مباشر الآن!":"أنت تشاهد بثًا مباشرًا في لمحة";
+  $("#liveRoomInfo").textContent="👁 "+(liveState.viewers||0);
+  const reqs=(liveState.guests||[]).filter(g=>g.state==="requested").length;
+  const badge=$("#liveGuestBadge");
+  badge.hidden=!(liveState.host&&reqs);badge.textContent=reqs||"";
+  renderGuestTiles();
+}
+/* Mohammed 2026-12-30 video "شوف الفيديوهات": guest seat grid like
+   the video in Lamha identity — host + first guest as two large tiles
+   on top, a row of small seats under them, empty seats "+ طلب" that a
+   viewer taps to request (host taps to invite), and a white waiting
+   sheet after requesting with his real place in line. Seats are real:
+   host + max 4 live guests (mesh), the extra seat is the queue. */
+function guestQueueAhead(){
+  if(!liveState)return 0;
+  const q=(liveState.guests||[]).filter(g=>g.state==="requested")
+    .sort((a,b)=>(a.at||0)-(b.at||0));
+  const i=q.findIndex(g=>g.id===liveState.me);
+  return i<0?0:i;
+}
+function showGuestQueueSheet(){
+  if(!liveState||liveState.host)return;
+  const sheet=$("#guestQueueSheet"), ahead=guestQueueAhead();
+  const myAv=myAvatarSrc();
+  $("#gqMyAvatar").innerHTML=myAv?`<img src="${myAv}" alt="">`:esc(((serverMe&&serverMe.name)||"ل")[0]);
+  $("#gqHostAvatar").innerHTML=liveState.hostAvatar?`<img src="${liveState.hostAvatar}" alt="">`:esc((liveState.hostName||"ل")[0]);
+  $("#gqText").textContent=ahead>0?
+    `يوجد ${ahead} آخرون أمامك في قائمة الانتظار للانضمام إلى هذا البث المباشر.`:
+    "أنت الأول في قائمة الانتظار للانضمام إلى هذا البث المباشر، إذا قبل صاحب البث بتطلع بكاميرتك.";
+  sheet.hidden=false;
+}
+function hideGuestQueueSheet(){$("#guestQueueSheet").hidden=true}
+async function requestGuestSeat(){
+  const d=await guestAction("guest-request",liveState.me);
+  if(!d)return;
+  closeLivePanel();
+  if(d.promoted){hideGuestQueueSheet();await becomeGuest(d.viewerIds||[])}
+  else showGuestQueueSheet();
+}
+function renderGuestTiles(){
+  const box=$("#liveGuests"), stage=$("#liveRoom .liveStage"), hostVideo=$("#liveVideo");
+  if(!liveState){box.innerHTML="";box.classList.remove("grid");box.dataset.ids="";return}
+  const live=(liveState.guests||[]).filter(g=>g.state==="live");
+  if(!live.length){
+    if(hostVideo.parentElement!==stage)stage.insertBefore(hostVideo,stage.firstChild);
+    box.innerHTML="";box.classList.remove("grid");box.dataset.ids="";
+    if(!liveState.host&&!(liveState.guests||[]).some(g=>g.id===liveState.me&&g.state==="requested"))
+      hideGuestQueueSheet();
+    return;
+  }
+  const want=live.map(g=>g.id).join(",");
+  box.classList.add("grid");
+  if(box.dataset.ids===want&&box.querySelector(".hostTile"))return;
+  box.dataset.ids=want;
+  const hostName=liveState.host?((serverMe&&serverMe.name)||"أنت"):(liveState.hostName||"صاحب البث");
+  const tile=g=>`<div class="guestTile" data-guest="${g.id}">
+      <video playsinline autoplay ${g.id===liveState.me?"muted":""}></video>
+      <span class="gName">${esc(g.name||"ضيف")}${g.id===liveState.me?" (أنت)":""}</span>
+      ${liveState.host?`<button class="gKick" data-kick="${g.id}" aria-label="نزّل الضيف">✕</button>`:""}</div>`;
+  const empty=(label)=>`<button class="guestTile emptySeat" data-seat><span class="plus">+</span><small>${label}</small></button>`;
+  const rowGuests=live.slice(1);
+  let row=rowGuests.map(tile).join("");
+  const emptyCount=Math.max(0,4-rowGuests.length);
+  for(let i=0;i<emptyCount;i++)
+    row+=empty(live.length>=4?"قائمة الانتظار":"طلب");
+  box.innerHTML=`<div class="guestGridTop">
+      <div class="guestTile hostTile"><span class="gName">${esc(hostName)} · المضيف</span></div>
+      ${live[0]?tile(live[0]):empty("طلب")}
+    </div><div class="guestGridRow">${row}</div>`;
+  box.querySelector(".hostTile").prepend(hostVideo);
+  hostVideo.play().catch(()=>{});
+  box.querySelectorAll("[data-kick]").forEach(b=>b.onclick=e=>{e.stopPropagation();guestAction("guest-remove",b.dataset.kick)});
+  box.querySelectorAll("[data-seat]").forEach(b=>b.onclick=()=>{
+    if(liveState.host)$("#liveGuestBtn").onclick();
+    else if(liveState.guestLive)toast("أنت طالع في البث 🎙");
+    else if((liveState.guests||[]).some(g=>g.id===liveState.me&&g.state==="requested"))showGuestQueueSheet();
+    else requestGuestSeat();
+  });
+  live.forEach(g=>{
+    const v=box.querySelector(`[data-guest="${g.id}"] video`);if(!v)return;
+    if(g.id===liveState.me&&liveState.guestStream){v.srcObject=liveState.guestStream;v.muted=true}
+    else if(liveState.guestStreams&&liveState.guestStreams[g.id])v.srcObject=liveState.guestStreams[g.id];
+    v.play().catch(()=>{});
+  });
+  if(!liveState.host&&liveState.guestLive)hideGuestQueueSheet();
+}
+async function guestAction(action,viewerId){
+  try{const d=await api("/api/lamha/live/"+liveState.id+"/"+action,
+    {method:"POST",body:JSON.stringify({viewerId:viewerId||liveState.me})});
+    if(d.guests)liveState.guests=d.guests;syncLiveRoomUI();return d;
+  }catch(e){toast(e.message);return null}
+}
+function livePanel(html){const p=$("#livePanel");p.innerHTML=html;p.hidden=false}
+function closeLivePanel(){$("#livePanel").hidden=true}
+$("#liveEventsBtn").onclick=()=>{
+  livePanel(`<h4>📅 أحداث LIVE — بثوث حية الآن</h4>`+(liveRooms.length?liveRooms.map(l=>
+    `<div class="pRow"><span class="avatar" style="background:linear-gradient(135deg,#00c2a8,#ffb52e)">${l.avatar?`<img src="${l.avatar}" alt="">`:esc((l.name||"ل")[0])}</span><b>${esc(l.title)}<br><small>👁 ${l.viewers} مشاهد</small></b><span class="liveBadge">LIVE</span></div>`).join("")
+    :`<p>لسا ما في بث ثانٍ حي الآن.</p>`)+`<div class="pRow"><button class="pBtn alt" onclick="document.querySelector('#livePanel').hidden=true">إغلاق</button></div>`)};
+$("#liveShareBtn").onclick=shareLiveLink;
+$("#liveFxBtn2").onclick=()=>{
+  livePanel(`<h4>✨ المؤثرات</h4><div class="liveFxRow" id="liveFxRow2"></div>
+    <div class="pRow"><button class="pBtn alt" onclick="document.querySelector('#livePanel').hidden=true">إغلاق</button></div>`);
+  renderLiveFx($("#liveFxRow2"))};
+$("#liveMoreBtn").onclick=()=>{
+  const host=liveState&&liveState.host, guest=liveState&&liveState.guestLive;
+  livePanel(`<h4>المزيد</h4>
+    ${host||guest?`<div class="pRow"><b>قلب الكاميرا</b><button class="pBtn alt" id="lpFlip">🔄 قلب</button></div>
+    <div class="pRow"><b>الميكروفون</b><button class="pBtn alt" id="lpMic">${liveMicOn?"شغال 🎙":"مقفل"}</button></div>
+    <div class="pRow"><b>الكاميرا</b><button class="pBtn alt" id="lpCam">${liveCamOn?"شغالة 📷":"مقفلة"}</button></div>`:""}
+    ${guest?`<div class="pRow"><b>أنت ضيف في البث</b><button class="pBtn" id="lpDown">انزل من البث</button></div>`:""}
+    <div class="pRow"><b>${host?"إنهاء بثك":"اطلع من البث"}</b><button class="pBtn" id="lpEnd">${host?"إنهاء البث":"اطلع"}</button></div>
+    <div class="pRow"><button class="pBtn alt" onclick="document.querySelector('#livePanel').hidden=true">إغلاق</button></div>`);
+  const f=$("#lpFlip");if(f)f.onclick=()=>{flipCamera();closeLivePanel()};
+  const m=$("#lpMic");if(m)m.onclick=()=>{toggleLiveMic();$("#liveMoreBtn").onclick()};
+  const c=$("#lpCam");if(c)c.onclick=()=>{toggleLiveCam();$("#liveMoreBtn").onclick()};
+  const dn=$("#lpDown");if(dn)dn.onclick=async()=>{await guestAction("guest-remove",liveState.me);stopGuestStream();closeLivePanel()};
+  $("#lpEnd").onclick=async()=>{closeLivePanel();
+    if(liveState&&liveState.host){$("#endConfirm").hidden=false;return}
+    await stopLive();toast("طلعت من البث")};
+};
+function viewerRowsHtml(forGuests){
+  const list=liveState.viewerList||[];
+  if(!list.length)return `<p>لسا ما دخل مشاهدون حقيقيون. شارك رابط بثك ويجون.</p>`;
+  return list.map(v=>{
+    const g=(liveState.guests||[]).find(x=>x.id===v.id);
+    let btn="";
+    if(liveState.host&&forGuests){
+      if(g&&g.state==="live")btn=`<button class="pBtn" data-down="${v.id}">نزّله</button>`;
+      else if(g&&g.state==="requested")btn=`<button class="pBtn" data-up="${v.id}">طلّعه ✓</button>`;
+      else btn=`<button class="pBtn alt" data-invite="${v.id}">طلّعه في البث</button>`;
+    }
+    return `<div class="pRow"><span class="avatar" style="background:linear-gradient(135deg,#00c2a8,#ffb52e)">${v.avatar?`<img src="${v.avatar}" alt="">`:esc((v.name||"ل")[0])}</span><b>${esc(v.name||"مشاهد")}${g&&g.state==="live"?" · 🎙 ضيف في البث":g&&g.state==="requested"?" · يطلب الطلوع":""}</b>${btn}</div>`;
+  }).join("");
+}
+function bindViewerPanel(){
+  $$("#livePanel [data-up]").forEach(b=>b.onclick=async()=>{await guestAction("guest-accept",b.dataset.up);$("#liveGuestBtn").onclick()});
+  $$("#livePanel [data-invite]").forEach(b=>b.onclick=async()=>{const d=await guestAction("guest-invite",b.dataset.invite);
+    if(d)toast("دعوته يطلع معك في البث، إذا قبل بيطلع بكاميرته 🎙");$("#liveGuestBtn").onclick()});
+  $$("#livePanel [data-down]").forEach(b=>b.onclick=async()=>{await guestAction("guest-remove",b.dataset.down);$("#liveGuestBtn").onclick()});
+}
+$("#liveViewersBtn").onclick=()=>{
+  livePanel(`<h4>👥 المشاهدون (${liveState.viewers||0})</h4>`+viewerRowsHtml(false)+
+    `<div class="pRow"><button class="pBtn alt" onclick="document.querySelector('#livePanel').hidden=true">إغلاق</button></div>`)};
+$("#liveGuestBtn").onclick=()=>{
+  if(!liveState)return;
+  if(liveState.host){
+    livePanel(`<h4>🎙 طلّع ناسًا في بثك</h4>
+      <p style="line-height:1.8">اللي يطلب الطلوع يظهر هنا، اضغط «طلّعه» ويطلع بكاميرته وصوته معك. أو ادعُ أي مشاهد. حتى 4 ضيوف.</p>`+
+      viewerRowsHtml(true)+
+      `<div class="pRow"><button class="pBtn alt" onclick="document.querySelector('#livePanel').hidden=true">إغلاق</button></div>`);
+    bindViewerPanel();return;
+  }
+  if(liveState.guestLive){
+    livePanel(`<h4>🎙 أنت ضيف في البث</h4><p>كاميرتك وصوتك ظاهرين عند صاحب البث والمشاهدين.</p>
+      <div class="pRow"><b>انزل من البث</b><button class="pBtn" id="lpDown2">انزل</button></div>
+      <div class="pRow"><button class="pBtn alt" onclick="document.querySelector('#livePanel').hidden=true">إغلاق</button></div>`);
+    $("#lpDown2").onclick=async()=>{await guestAction("guest-remove",liveState.me);stopGuestStream();closeLivePanel()};
+    return;
+  }
+  if((liveState.guests||[]).some(g=>g.id===liveState.me&&g.state==="requested")){
+    showGuestQueueSheet();return;
+  }
+  livePanel(`<h4>🎙 اطلع في البث</h4><p style="line-height:1.8">اطلب الطلوع، وإذا قبل صاحب البث تفتح كاميرتك وصوتك وتطلع معه قدام المشاهدين.</p>
+    <div class="pRow"><button class="pBtn" id="lpAsk">اطلب الطلوع في البث</button>
+    <button class="pBtn alt" onclick="document.querySelector('#livePanel').hidden=true">إغلاق</button></div>`);
+  $("#lpAsk").onclick=()=>requestGuestSeat();
+};
+$("#liveInviteYes").onclick=async()=>{$("#liveInviteBar").hidden=true;
+  const d=await guestAction("guest-request",liveState.me);
+  if(d&&d.promoted)await becomeGuest(d.viewerIds||[])};
+$("#gqCancel").onclick=async()=>{hideGuestQueueSheet();
+  await guestAction("guest-decline",liveState.me);toast("ألغيت طلب الطلوع")};
+$("#gqMessage").onclick=()=>{hideGuestQueueSheet();
+  const inp=$("#liveChatInput");inp.focus()};
+$("#gqFindSeat").onclick=async()=>{
+  hideGuestQueueSheet();
+  try{await loadFeed(true)}catch(e){}
+  const open=liveRooms.filter(l=>l.id!==liveState.id&&(l.guestSeatsOpen===undefined||l.guestSeatsOpen>0));
+  livePanel(`<h4>🎙 مكان متاح لضيف</h4>`+(open.length?open.map(l=>
+    `<div class="pRow"><span class="avatar" style="background:linear-gradient(135deg,#00c2a8,#ffb52e)">${l.avatar?`<img src="${l.avatar}" alt="">`:esc((l.name||"ل")[0])}</span><b>${esc(l.title)}<br><small>👁 ${l.viewers} مشاهد${l.guestSeatsOpen!==undefined?` · مقاعد ضيوف فاضية ${l.guestSeatsOpen}`:""}</small></b><button class="pBtn alt" data-seatlive="${l.id}">ادخل واطلب</button></div>`).join("")
+    :`<p>لسا ما في بث ثانٍ فيه مكان متاح لضيف الآن. طلبك باقٍ في قائمة انتظار هذا البث.</p>`)+
+    `<div class="pRow"><button class="pBtn alt" onclick="document.querySelector('#livePanel').hidden=true">إغلاق</button></div>`);
+  $$("#livePanel [data-seatlive]").forEach(b=>b.onclick=async()=>{
+    const target=liveRooms.find(l=>l.id===b.dataset.seatlive);if(!target)return;
+    const old=liveState;
+    try{await api("/api/lamha/live/"+old.id+"/leave",{method:"POST",body:JSON.stringify({viewerId:old.me})})}catch(e){}
+    clearTimeout(old.timer);liveState=null;closeLivePanel();
+    await joinLive(target);
+    if(liveState&&!liveState.host)requestGuestSeat();
+  });
+};
+$("#liveInviteNo").onclick=()=>{$("#liveInviteBar").hidden=true;guestAction("guest-decline",liveState.me)};
+async function becomeGuest(viewerIds){
+  if(!liveState||liveState.guestLive)return;
+  let stream=null;
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:liveFacing},audio:true})}
+  catch(e){try{stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true})}catch(e2){}}
+  if(!stream){toast("ما قدرت أفتح كاميرتك للطلوع في البث، اسمح للكاميرا والميكروفون");return}
+  liveState.guestStream=stream;liveState.guestLive=true;
+  syncLiveRoomUI();
+  const targets=["host"].concat((viewerIds||[]).filter(id=>id!==liveState.me));
+  for(const t of targets)guestOffer(t);
+  toast("طلعت في البث 🎙 كاميرتك وصوتك ظاهرين");
+}
+function stopGuestStream(){
+  if(!liveState)return;
+  if(liveState.guestStream)liveState.guestStream.getTracks().forEach(t=>t.stop());
+  liveState.guestStream=null;liveState.guestLive=false;
+  Object.keys(liveState.guestPcs||{}).forEach(k=>{liveState.guestPcs[k].close();delete liveState.guestPcs[k]});
+  syncLiveRoomUI();
+}
+async function guestOffer(to){
+  const pc=new RTCPeerConnection(RTC_CONF);
+  liveState.guestPcs=liveState.guestPcs||{};liveState.guestPcs[to]=pc;
+  liveState.guestStream.getTracks().forEach(t=>pc.addTrack(t,liveState.guestStream));
+  pc.onicecandidate=e=>{if(e.candidate)liveSignal(to,"ice",e.candidate)};
+  const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+  liveSignal(to,"guest-offer",offer);
+}
 function livePoll(){
   if(!liveState)return;
   api("/api/lamha/live/"+liveState.id+"/signals?me="+encodeURIComponent(liveState.me))
     .then(async d=>{
       if(!liveState)return;
-      $("#liveRoomInfo").textContent=(liveState.host?"🔴 بثك حي":"🔴 "+liveState.title)+" · 👁 "+d.viewers;
-      liveChatRender(d.chat);
+      liveState.viewers=d.viewers;liveState.guests=d.guests||liveState.guests||[];
+      if(liveState.guestLive&&!liveState.guests.some(g=>g.id===liveState.me&&g.state==="live"))stopGuestStream();
+      liveState.viewerList=d.viewerList||liveState.viewerList||[];
+      syncLiveRoomUI();liveChatRender(d.chat);
       for(const sg of d.signals){
         if(liveState.host&&sg.type==="join")hostPeer(sg.from);
-        else if(liveState.host&&sg.type==="answer"&&liveState.pcs[sg.from])
-          await liveState.pcs[sg.from].setRemoteDescription(sg.data).catch(()=>{});
-        else if(liveState.host&&sg.type==="ice"&&liveState.pcs[sg.from])
-          await liveState.pcs[sg.from].addIceCandidate(sg.data).catch(()=>{});
-        else if(!liveState.host&&sg.type==="offer"){
-          const pc=viewerPeer();
+        else if(sg.type==="guest-invite"&&!liveState.host)$("#liveInviteBar").hidden=false;
+        else if(sg.type==="guest-accepted"&&!liveState.host)await becomeGuest((sg.data&&sg.data.viewerIds)||[]);
+        else if(sg.type==="guest-removed"){
+          if(sg.from===liveState.me)stopGuestStream();
+          if(liveState.guestStreams)delete liveState.guestStreams[sg.from];
+          $("#liveGuests").dataset.ids="";syncLiveRoomUI();
+        }
+        else if(sg.type==="guest-join"&&liveState.guestLive)guestOffer(sg.from);
+        else if(sg.type==="offer"&&!liveState.host){
+          const pc=viewerPeer("host");
           await pc.setRemoteDescription(sg.data);
           const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
           liveSignal("host","answer",ans);
         }
-        else if(!liveState.host&&sg.type==="ice"&&liveState.pc)
-          await liveState.pc.addIceCandidate(sg.data).catch(()=>{});
+        else if(sg.type==="guest-offer"){
+          const pc=viewerPeer(sg.from);
+          await pc.setRemoteDescription(sg.data);
+          const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
+          liveSignal(sg.from,"answer",ans);
+        }
+        else if(sg.type==="answer"){
+          const pc=(liveState.pcs&&liveState.pcs[sg.from])||(liveState.guestPcs&&liveState.guestPcs[sg.from]);
+          if(pc)await pc.setRemoteDescription(sg.data).catch(()=>{});
+        }
+        else if(sg.type==="ice"){
+          const pc=(liveState.pcs&&liveState.pcs[sg.from])||(liveState.guestPcs&&liveState.guestPcs[sg.from]);
+          if(pc)await pc.addIceCandidate(sg.data).catch(()=>{});
+        }
         else if(liveState.host&&sg.type==="leave"&&liveState.pcs[sg.from]){
           liveState.pcs[sg.from].close();delete liveState.pcs[sg.from]}
       }
@@ -3892,11 +4876,18 @@ async function hostPeer(viewerId){
   const offer=await pc.createOffer();await pc.setLocalDescription(offer);
   liveSignal(viewerId,"offer",offer);
 }
-function viewerPeer(){
-  if(liveState.pc)return liveState.pc;
-  const pc=new RTCPeerConnection(RTC_CONF);liveState.pc=pc;
-  pc.ontrack=e=>{$("#liveVideo").srcObject=e.streams[0]};
-  pc.onicecandidate=e=>{if(e.candidate)liveSignal("host","ice",e.candidate)};
+function viewerPeer(from){
+  liveState.pcs=liveState.pcs||{};
+  if(liveState.pcs[from])return liveState.pcs[from];
+  const pc=new RTCPeerConnection(RTC_CONF);liveState.pcs[from]=pc;
+  pc.ontrack=e=>{
+    if(from==="host"){$("#liveVideo").srcObject=e.streams[0]}
+    else{
+      liveState.guestStreams=liveState.guestStreams||{};
+      liveState.guestStreams[from]=e.streams[0];
+      $("#liveGuests").dataset.ids="";syncLiveRoomUI();
+    }};
+  pc.onicecandidate=e=>{if(e.candidate)liveSignal(from,"ice",e.candidate)};
   return pc;
 }
 $("#startLiveBtn").onclick=async()=>{
@@ -3918,13 +4909,12 @@ $("#startLiveBtn").onclick=async()=>{
       topic:($("#liveTopics .on")||{}).textContent||"عام",
       visibility:$("#liveVisibility").value,
       commentsOff:!$("#liveAllowComments").classList.contains("on")})});
-    liveState={id:d.live.id,host:true,me:"host",stream,pcs:{},title:d.live.title};
+    liveState={id:d.live.id,host:true,me:"host",stream,pcs:{},guestPcs:{},guestStreams:{},guests:[],viewerList:[],viewers:0,title:d.live.title};
     livePreviewStream=null;
     $("#liveHome").hidden=true;$("#liveRoom").hidden=false;
-    $("#liveHostTools").hidden=false;$("#endConfirm").hidden=true;
+    $("#endConfirm").hidden=true;closeLivePanel();$("#liveGuests").dataset.ids="";
     const v=$("#liveVideo");v.srcObject=stream;v.muted=true;v.play().catch(()=>{});
-    syncLiveTools();
-    $("#endLiveBtn").textContent="إنهاء البث";
+    syncLiveTools();syncLiveRoomUI();
     toast("بثك حي الآن 🔴 يراه الناس في لمحة");
     livePoll();
   }catch(e){/* keep the camera preview so he can retry without reopening */
@@ -3940,11 +4930,11 @@ async function joinLive(l){
   try{
     const d=await api("/api/lamha/live/"+l.id+"/join",{method:"POST",body:"{}"});
     stopLivePreview();
-    liveState={id:l.id,host:false,me:d.viewerId,pc:null,title:l.title};
+    liveState={id:l.id,host:false,me:d.viewerId,pcs:{},guestPcs:{},guestStreams:{},guests:d.guests||[],viewerList:[],viewers:d.viewers||0,title:l.title,hostName:l.name,hostAvatar:l.avatar};
     $("#liveHome").hidden=true;$("#liveRoom").hidden=false;
-    $("#liveHostTools").hidden=true;$("#endConfirm").hidden=true;
+    $("#endConfirm").hidden=true;closeLivePanel();$("#liveInviteBar").hidden=true;$("#liveGuests").dataset.ids="";
     const v=$("#liveVideo");v.srcObject=null;v.muted=false;v.classList.remove("mirror");
-    $("#endLiveBtn").textContent="اطلع من البث";
+    syncLiveRoomUI();
     toast("دخلت البث 🔴");
     livePoll();
   }catch(e){toast(e.message)}
@@ -3957,16 +4947,16 @@ async function stopLive(){
     else await api("/api/lamha/live/"+st.id+"/leave",{method:"POST",body:JSON.stringify({viewerId:st.me})});
   }catch(e){}
   if(st.stream)st.stream.getTracks().forEach(t=>t.stop());
+  if(st.guestStream)st.guestStream.getTracks().forEach(t=>t.stop());
   if(st.pcs)Object.values(st.pcs).forEach(pc=>pc.close());
-  if(st.pc)st.pc.close();
+  if(st.guestPcs)Object.values(st.guestPcs).forEach(pc=>pc.close());
+  closeLivePanel();hideGuestQueueSheet();$("#liveInviteBar").hidden=true;$("#liveGuests").innerHTML="";$("#liveGuests").classList.remove("grid");$("#liveGuests").dataset.ids="";
+  {const stg=$("#liveRoom .liveStage"),hv=$("#liveVideo");if(hv.parentElement!==stg)stg.insertBefore(hv,stg.firstChild)}
   $("#liveVideo").srcObject=null;$("#endConfirm").hidden=true;
   $("#liveRoom").hidden=true;$("#liveHome").hidden=false;
   syncLiveTools();startLivePreview();
   loadFeed(true).then(renderLiveList);
 }
-$("#endLiveBtn").onclick=async()=>{
-  if(liveState&&liveState.host){$("#endConfirm").hidden=false;return}
-  await stopLive();toast("طلعت من البث")};
 $("#endCancelBtn").onclick=()=>{$("#endConfirm").hidden=true};
 $("#endNowBtn").onclick=async()=>{await stopLive();toast("انتهى البث")};
 $("#liveChatSend").onclick=async()=>{

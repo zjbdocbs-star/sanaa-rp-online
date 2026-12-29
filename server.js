@@ -749,7 +749,12 @@ function lamhaSettings(u) {
   const d = { private: false, commentsWho: 'all', mentionsWho: 'all', messagesWho: 'all',
     reuse: true, downloads: true, followingVisible: true, likedVisible: true,
     notifyLike: true, notifyComment: true, notifyFollow: true, notifyLive: true,
-    dataSaver: false, followingFirst: false };
+    dataSaver: false, followingFirst: false,
+    /* Mohammed's settings video (2026-12-30), Lamha identity: content
+       preferences + account/security pages. Arrays are cleaned on save. */
+    restrictedMode: false, sciencePage: false, businessAccount: false,
+    keywordFilters: [], topics: [], familyAccounts: [],
+    heirHandle: '', recoveryFriend: '' };
   return Object.assign(d, (u && u.settings) || {});
 }
 function lamhaBlocked(a, b) { // handles
@@ -757,11 +762,20 @@ function lamhaBlocked(a, b) { // handles
   return !!((ua && (ua.blocked || []).includes(b)) || (ub && (ub.blocked || []).includes(a)));
 }
 function lamhaCanSeePost(post, me) {
+  if (post.deletedAt) return false; // recently deleted: owner restores via its own page
+  if (me && me.handle !== post.handle && (me.muted || []).includes(post.handle)) return false;
+  if (me && me.handle !== post.handle && lamhaSettings(me).restrictedMode && (post.reports || []).length) return false;
   if (post.moderationHidden && !(me && me.handle === post.handle)) return false;
   const author0 = lamha.users[usernameKey(post.handle)];
   if (author0 && lamhaBanned(author0) && !(me && me.handle === post.handle)) return false;
   if (me && me.handle === post.handle) return true;
   if (post.visibility === 'private') return false;
+  if (post.visibility === 'friends') {
+    if (!me) return false;
+    const a2 = lamha.users[usernameKey(post.handle)];
+    const mutual2 = a2 && (a2.following || []).includes(me.handle) && (me.following || []).includes(a2.handle);
+    if (!mutual2 && !(a2 && (a2.closeFriends || []).includes(me.handle))) return false;
+  }
   if (me && lamhaBlocked(me.handle, post.handle)) return false;
   const author = lamha.users[usernameKey(post.handle)];
   if (author && lamhaSettings(author).private) {
@@ -788,7 +802,10 @@ function lamhaLiveList() {
   return [...lamhaLives.values()].filter(l => !lamhaBanned(lamha.users[usernameKey(l.host)])).map(l => ({ id: l.id, host: l.host, name: l.name,
     avatar: l.avatar || '', title: l.title, topic: l.topic || 'عام',
     visibility: l.visibility || 'public', commentsOff: !!l.commentsOff,
-    at: l.at, viewers: l.viewers.size }));
+    at: l.at, viewers: l.viewers.size,
+    guestsLive: [...l.guests.values()].filter(g => g.state === 'live').length,
+    guestSeatsOpen: Math.max(0, 4 - [...l.guests.values()].filter(g => g.state === 'live').length),
+    guestQueue: [...l.guests.values()].filter(g => g.state === 'requested').length }));
 }
 /* Mohammed sent an HTML links-page idea: applied as a Lamha-identity
    "روابطي" link page on each real profile (no copied code/assets).
@@ -813,11 +830,12 @@ const LAMHA_LANGS = ['ar','en','fr','es','tr','ur','hi','id','pt','de','ru','zh'
 function lamhaCleanCountry(v) { const c = String(v || '').trim().toUpperCase(); return (/^[A-Z]{2}$/.test(c) || c === 'OTHER') ? c : ''; }
 function lamhaCleanLanguage(v) { const c = String(v || '').trim().toLowerCase(); return LAMHA_LANGS.includes(c) ? c : ''; }
 function lamhaPublicUser(u, me) {
-  const mine = lamha.posts.filter(p => p.handle === u.handle);
+  const mine = lamha.posts.filter(p => p.handle === u.handle && !p.deletedAt);
   return { handle: u.handle, name: u.name, email: me && me.handle === u.handle ? (u.email || '') : undefined, bio: u.bio || '', avatar: u.avatar || '',
     cover: u.cover || '', links: lamhaCleanLinks(u.links), whatsapp: lamhaCleanWhatsapp(u.whatsapp),
     country: lamhaCleanCountry(u.country), language: lamhaCleanLanguage(u.language), following: (u.following || []).length,
     followingList: u.following || [],
+    friends: (u.following || []).length, friendsList: u.following || [],
     followers: Object.values(lamha.users).filter(x => (x.following || []).includes(u.handle)).length,
     likes: mine.reduce((n, p) => n + (p.likes || []).length, 0),
     posts: mine.length, pinned: u.pinned || [],
@@ -830,8 +848,12 @@ function lamhaPublicUser(u, me) {
     passwordSet: me && me.handle === u.handle ? u.passwordSet !== false : undefined,
     settings: me && me.handle === u.handle ? lamhaSettings(u) : undefined,
     blocked: me && me.handle === u.handle ? (u.blocked || []) : undefined,
+    muted: me && me.handle === u.handle ? (u.muted || []) : undefined,
+    createdAt: me && me.handle === u.handle ? (u.createdAt || null) : undefined,
     closeFriends: me && me.handle === u.handle ? (u.closeFriends || []) : undefined,
-    followingByMe: !!(me && (me.following || []).includes(u.handle)) };
+    followingByMe: !!(me && (me.following || []).includes(u.handle)),
+    friendByMe: !!(me && (me.following || []).includes(u.handle)),
+    followsMe: !!(me && (u.following || []).includes(me.handle)) };
 }
 function lamhaPublicPost(p, me) {
   const author = lamha.users[usernameKey(p.handle)] || {};
@@ -844,9 +866,11 @@ function lamhaPublicPost(p, me) {
     reposts: (p.reposts || []).length,
     repostedByMe: !!(me && (p.reposts || []).includes(me.handle)),
     followingAuthor: !!(me && (me.following || []).includes(p.handle)),
+    friendAuthor: !!(me && (me.following || []).includes(p.handle)),
     mine: !!(me && me.handle === p.handle),
     edit: p.edit || null, visibility: p.visibility || 'public', location: p.location || '',
     allowDuet: p.allowDuet !== false, allowStitch: p.allowStitch !== false,
+    allowReuse: p.allowReuse !== false && lamhaSettings(author).reuse !== false,
     commentsOff: !!p.commentsOff, authorPrivate: lamhaSettings(author).private,
     allowDownloads: lamhaSettings(author).downloads !== false,
     comments: (p.comments || []).map(c => ({ handle: c.handle, name: c.name, text: c.text, at: c.at })) };
@@ -1072,7 +1096,7 @@ async function handleLamhaGoogle(req, res, pathname) {
 function lamhaCors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Lamha-Support-Token, X-Lamha-Caption, X-Lamha-Tags, X-Lamha-Edit, X-Lamha-Visibility, X-Lamha-Comments-Off, X-Lamha-Location, X-Lamha-Allow-Duet, X-Lamha-Allow-Stitch');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Lamha-Support-Token, X-Lamha-Owner-Secret, X-Lamha-Caption, X-Lamha-Tags, X-Lamha-Edit, X-Lamha-Visibility, X-Lamha-Comments-Off, X-Lamha-Location, X-Lamha-Allow-Duet, X-Lamha-Allow-Stitch');
 }
 
 function lamhaMediaBytes(p) {
@@ -1457,7 +1481,7 @@ async function handleLamha(req, res, pathname) {
         country: lamhaCleanCountry(u.country), language: lamhaCleanLanguage(u.language),
         private: lamhaSettings(u).private, mine: !!(me && me.handle === u.handle),
         followers: Object.values(lamha.users).filter(x => (x.following || []).includes(u.handle)).length,
-        followingByMe: !!(me && (me.following || []).includes(u.handle)) }));
+        followingByMe: !!(me && (me.following || []).includes(u.handle)), friendByMe: !!(me && (me.following || []).includes(u.handle)) }));
     const posts = lamha.posts.slice().sort((a, b) => b.at - a.at)
       .filter(post => lamhaCanSeePost(post, me) &&
         (!q || norm(post.cap + ' ' + (post.tags || '') + ' ' + post.handle + ' ' + post.name).includes(q)))
@@ -1473,7 +1497,7 @@ async function handleLamha(req, res, pathname) {
       .map(u => ({ handle: u.handle, name: u.name, avatar: u.avatar || '',
         country: lamhaCleanCountry(u.country), language: lamhaCleanLanguage(u.language),
         private: lamhaSettings(u).private, mine: !!(me && me.handle === u.handle),
-        followingByMe: !!(me && (me.following || []).includes(u.handle)) }));
+        followingByMe: !!(me && (me.following || []).includes(u.handle)), friendByMe: !!(me && (me.following || []).includes(u.handle)) }));
     return sendJson(res, 200, { ok: true, global: true, posts, accounts, lives: lamhaLiveList(),
       users: Object.keys(lamha.users).length, videoMaxBytes: LAMHA_VIDEO_MAX_BYTES, googleConfigured: lamhaGoogleConfigured(),
       me: me ? lamhaPublicUser(me, me) : null });
@@ -1538,7 +1562,9 @@ async function handleLamha(req, res, pathname) {
   if (mView && req.method === 'POST') {
     const post = lamha.posts.find(p => p.id === mView[1]);
     if (!post || !lamhaCanSeePost(post, me)) return sendJson(res, 404, { ok: false, error: 'المنشور مو موجود' });
-    if (!me || me.handle !== post.handle) { post.views = (post.views || 0) + 1; saveLamha(); }
+    /* Mohammed circled the views: a real play counts even when the
+       owner watches his own video (client sends it once per opening). */
+    post.views = (post.views || 0) + 1; saveLamha();
     return sendJson(res, 200, { ok: true, views: post.views || 0 });
   }
   if (!me) return sendJson(res, 401, { ok: false, error: 'لازم تسجل دخول بحسابك في لمحة أولًا' });
@@ -1546,18 +1572,40 @@ async function handleLamha(req, res, pathname) {
   if (pathname === '/api/lamha/settings' && req.method === 'POST') {
     let body; try { body = await readJsonBody(req); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
     const cur = lamhaSettings(me), inc = (body && body.settings) || {};
-    for (const k of ['private','reuse','downloads','followingVisible','likedVisible','notifyLike','notifyComment','notifyFollow','notifyLive','dataSaver','followingFirst'])
+    for (const k of ['private','reuse','downloads','followingVisible','likedVisible','notifyLike','notifyComment','notifyFollow','notifyLive','dataSaver','followingFirst','restrictedMode','sciencePage','businessAccount'])
       if (inc[k] !== undefined) cur[k] = !!inc[k];
     for (const k of ['commentsWho','mentionsWho','messagesWho'])
       if (['all','following','off'].includes(inc[k])) cur[k] = inc[k];
+    if (Array.isArray(inc.keywordFilters))
+      cur.keywordFilters = [...new Set(inc.keywordFilters.map(x => cleanText(x, 30)).filter(Boolean))].slice(0, 20);
+    if (Array.isArray(inc.topics))
+      cur.topics = [...new Set(inc.topics.filter(x => ['علوم وتقنية','رياضة','طبخ','سفر','ألعاب','فن','تعليم','أخبار','كوميديا','طبيعة'].includes(x)))].slice(0, 10);
+    if (Array.isArray(inc.familyAccounts))
+      cur.familyAccounts = [...new Set(inc.familyAccounts.map(x => String(x || '').replace(/^@/, '').trim()).filter(h => h && h !== me.handle && lamha.users[usernameKey(h)]))].slice(0, 5);
+    for (const k of ['heirHandle','recoveryFriend'])
+      if (inc[k] !== undefined) { const h = String(inc[k] || '').replace(/^@/, '').trim();
+        cur[k] = (h && h !== me.handle && lamha.users[usernameKey(h)]) ? h : ''; }
     me.settings = cur; saveLamha();
     return sendJson(res, 200, { ok: true, me: lamhaPublicUser(me, me) });
   }
-  if ((pathname === '/api/lamha/block' || pathname === '/api/lamha/close-friend') && req.method === 'POST') {
+  if (pathname === '/api/lamha/posts/deleted' && req.method === 'GET') {
+    const cutoff = Date.now() - 30 * 86400000;
+    for (const p of lamha.posts.filter(x => x.handle === me.handle && x.deletedAt && x.deletedAt < cutoff)) {
+      if (p.mediaFile) try { fs.unlinkSync(path.join(LAMHA_MEDIA_DIR, path.basename(p.mediaFile))); } catch (e) {}
+    }
+    lamha.posts = lamha.posts.filter(x => !(x.handle === me.handle && x.deletedAt && x.deletedAt < cutoff));
+    saveLamha();
+    const deleted = lamha.posts.filter(x => x.handle === me.handle && x.deletedAt)
+      .sort((a, b) => b.deletedAt - a.deletedAt)
+      .map(x => Object.assign(lamhaPublicPost(x, me),
+        { deletedAt: x.deletedAt, daysLeft: Math.max(0, Math.ceil((x.deletedAt + 30 * 86400000 - Date.now()) / 86400000)) }));
+    return sendJson(res, 200, { ok: true, deleted });
+  }
+  if ((pathname === '/api/lamha/block' || pathname === '/api/lamha/close-friend' || pathname === '/api/lamha/mute') && req.method === 'POST') {
     let body; try { body = await readJsonBody(req); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
     const target = lamha.users[usernameKey(String(body.handle || '').replace(/^@/, ''))];
     if (!target || target.handle === me.handle) return sendJson(res, 400, { ok: false, error: 'الحساب مو موجود' });
-    const key = pathname.endsWith('block') ? 'blocked' : 'closeFriends';
+    const key = pathname.endsWith('block') ? 'blocked' : pathname.endsWith('mute') ? 'muted' : 'closeFriends';
     me[key] = me[key] || [];
     const i = me[key].indexOf(target.handle);
     if (i >= 0) me[key].splice(i, 1); else me[key].push(target.handle);
@@ -1600,8 +1648,11 @@ async function handleLamha(req, res, pathname) {
     return sendJson(res, 200, { ok: true });
   }
   if (pathname === '/api/lamha/analytics' && req.method === 'GET') {
-    const mine = lamha.posts.filter(p => p.handle === me.handle);
+    const mine = lamha.posts.filter(p => p.handle === me.handle && !p.deletedAt);
     return sendJson(res, 200, { ok: true, analytics: {
+      topPosts: mine.slice().sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 10)
+        .map(p => ({ id: p.id, cap: p.cap, at: p.at, views: p.views || 0,
+          likes: (p.likes || []).length, comments: (p.comments || []).length })),
       posts: mine.length,
       views: mine.reduce((n, p) => n + (p.views || 0), 0),
       likes: mine.reduce((n, p) => n + (p.likes || []).length, 0),
@@ -1623,10 +1674,10 @@ async function handleLamha(req, res, pathname) {
       topic: cleanText(body.topic || 'عام', 30) || 'عام',
       visibility: ['public', 'followers', 'close'].includes(body.visibility) ? body.visibility : 'public',
       commentsOff: !!body.commentsOff, at: Date.now(),
-      lastSeen: Date.now(), viewers: new Set(), signals: [], chat: [] });
+      lastSeen: Date.now(), viewers: new Set(), viewerInfo: new Map(), guests: new Map(), invites: new Set(), signals: [], chat: [] });
     return sendJson(res, 201, { ok: true, live: lamhaLiveList().find(l => l.id === id) });
   }
-  const mLive = pathname.match(/^\/api\/lamha\/live\/([\w-]+)\/(end|join|leave|signal|signals|chat)$/);
+  const mLive = pathname.match(/^\/api\/lamha\/live\/([\w-]+)\/(end|join|leave|signal|signals|chat|guest-request|guest-invite|guest-accept|guest-remove|guest-decline)$/);
   if (mLive) {
     lamhaLiveList(); // prune stale
     const live = lamhaLives.get(mLive[1]);
@@ -1648,14 +1699,95 @@ async function handleLamha(req, res, pathname) {
       }
       const viewerId = 'v' + crypto.randomBytes(6).toString('hex');
       live.viewers.add(viewerId);
+      live.viewerInfo.set(viewerId, { id: viewerId, handle: me.handle, name: me.name, avatar: me.avatar || '' });
       live.signals.push({ to: 'host', from: viewerId, type: 'join', handle: me.handle, name: me.name, at: Date.now() });
-      return sendJson(res, 200, { ok: true, viewerId, viewers: live.viewers.size });
+      for (const [gid, g] of live.guests) if (g.state === 'live')
+        live.signals.push({ to: gid, from: viewerId, type: 'guest-join', at: Date.now() });
+      return sendJson(res, 200, { ok: true, viewerId, viewers: live.viewers.size,
+        guests: [...live.guests.values()] });
     }
     if (action === 'leave' && req.method === 'POST') {
       let body; try { body = await readJsonBody(req); } catch (e) { body = {}; }
-      live.viewers.delete(String(body.viewerId || ''));
-      live.signals.push({ to: 'host', from: String(body.viewerId || ''), type: 'leave', at: Date.now() });
+      const leavingId = String(body.viewerId || '');
+      live.viewers.delete(leavingId); live.viewerInfo.delete(leavingId);
+      if (live.guests.delete(leavingId))
+        for (const to of ['host', ...live.viewers])
+          live.signals.push({ to, from: leavingId, type: 'guest-removed', at: Date.now() });
+      live.signals.push({ to: 'host', from: leavingId, type: 'leave', at: Date.now() });
       return sendJson(res, 200, { ok: true, viewers: live.viewers.size });
+    }
+    // Mohammed 2026-12-30: "اقدر اطلع ناس في البث" — real guests come
+    // up with their own camera+mic (peer-to-peer mesh, server only
+    // signals). Viewer asks or host invites; max 4 live guests.
+    if (action.startsWith('guest-') && req.method === 'POST') {
+      let body; try { body = await readJsonBody(req); } catch (e) { body = {}; }
+      const vid = String(body.viewerId || '');
+      const guestList = () => [...live.guests.values()];
+      const promote = (id) => {
+        const info = live.viewerInfo.get(id) || {};
+        live.guests.set(id, { id, handle: info.handle || '', name: info.name || 'ضيف',
+          avatar: info.avatar || '', state: 'live', at: Date.now() });
+        live.invites.delete(id);
+        live.signals.push({ to: id, from: 'host', type: 'guest-accepted',
+          data: { viewerIds: [...live.viewers] }, at: Date.now() });
+      };
+      if (action === 'guest-request') {
+        if (!live.viewers.has(vid) || live.host === me.handle)
+          return sendJson(res, 403, { ok: false, error: 'ادخل البث أولًا عشان تطلب الطلوع' });
+        if (lamhaBlocked(me.handle, live.host))
+          return sendJson(res, 403, { ok: false, error: 'ما تقدر تطلع في هذا البث' });
+        const already = live.guests.get(vid);
+        if (already && already.state === 'live')
+          return sendJson(res, 200, { ok: true, promoted: true, viewerIds: [...live.viewers], guests: guestList() });
+        if (live.invites.has(vid) &&
+            [...live.guests.values()].filter(g => g.state === 'live').length < 4) { // host invited him: accepting promotes at once
+          promote(vid);
+          return sendJson(res, 200, { ok: true, promoted: true, viewerIds: [...live.viewers], guests: guestList() });
+        }
+        // Mohammed 2026-12-30 video: guest seat grid + waiting queue.
+        // A request queues in arrival order even when all 4 seats are
+        // live; re-requesting keeps the original place in line.
+        const prev = live.guests.get(vid);
+        live.guests.set(vid, { id: vid, handle: me.handle, name: me.name,
+          avatar: me.avatar || '', state: 'requested',
+          at: prev && prev.state === 'requested' ? prev.at : Date.now() });
+        const queue = guestList().filter(g => g.state === 'requested')
+          .sort((x, y) => x.at - y.at);
+        const queueAhead = Math.max(0, queue.findIndex(g => g.id === vid));
+        return sendJson(res, 200, { ok: true, promoted: false, queueAhead,
+          queuePosition: queueAhead + 1, guests: guestList() });
+      }
+      if (action === 'guest-decline') {
+        live.invites.delete(vid); live.guests.delete(vid);
+        return sendJson(res, 200, { ok: true, guests: guestList() });
+      }
+      if (live.host !== me.handle && action !== 'guest-remove')
+        return sendJson(res, 403, { ok: false, error: 'هذا مو بثك' });
+      if (action === 'guest-invite') {
+        if (!live.viewers.has(vid))
+          return sendJson(res, 404, { ok: false, error: 'هذا المشاهد مو في البث الآن' });
+        live.invites.add(vid);
+        live.signals.push({ to: vid, from: 'host', type: 'guest-invite', at: Date.now() });
+        return sendJson(res, 200, { ok: true, guests: guestList() });
+      }
+      if (action === 'guest-accept') {
+        if (!live.viewers.has(vid))
+          return sendJson(res, 404, { ok: false, error: 'هذا المشاهد طلع من البث' });
+        if ([...live.guests.values()].filter(g => g.state === 'live' && g.id !== vid).length >= 4)
+          return sendJson(res, 400, { ok: false, error: 'البث فيه 4 ضيوف، وهو الحد الأقصى' });
+        promote(vid);
+        return sendJson(res, 200, { ok: true, guests: guestList() });
+      }
+      if (action === 'guest-remove') {
+        const info = live.viewerInfo.get(vid) || {};
+        if (live.host !== me.handle && info.handle !== me.handle)
+          return sendJson(res, 403, { ok: false, error: 'ما تقدر تنزّل هذا الضيف' });
+        live.guests.delete(vid); live.invites.delete(vid);
+        for (const to of ['host', ...live.viewers])
+          if (to !== vid) live.signals.push({ to, from: vid, type: 'guest-removed', at: Date.now() });
+        live.signals.push({ to: vid, from: 'host', type: 'guest-removed', at: Date.now() });
+        return sendJson(res, 200, { ok: true, guests: guestList() });
+      }
     }
     if (action === 'signal' && req.method === 'POST') {
       let body; try { body = await readJsonBody(req, 200000); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
@@ -1669,7 +1801,8 @@ async function handleLamha(req, res, pathname) {
       if (who === 'host' && live.host === me.handle) live.lastSeen = Date.now();
       const mine = live.signals.filter(sg => sg.to === who);
       live.signals = live.signals.filter(sg => sg.to !== who);
-      return sendJson(res, 200, { ok: true, signals: mine, chat: live.chat.slice(-50), viewers: live.viewers.size });
+      return sendJson(res, 200, { ok: true, signals: mine, chat: live.chat.slice(-50), viewers: live.viewers.size,
+        guests: [...live.guests.values()], viewerList: [...live.viewerInfo.values()] });
     }
     if (action === 'chat' && req.method === 'POST') {
       if (live.commentsOff && live.host !== me.handle)
@@ -1712,6 +1845,9 @@ async function handleLamha(req, res, pathname) {
     if (!post || !lamhaCanSeePost(post, me)) return sendJson(res, 404, { ok: false, error: 'المنشور مو موجود' });
     if (post.handle === me.handle) return sendJson(res, 400, { ok: false, error: 'هذا منشورك، إعادة النشر لمنشورات الناس' });
     post.reposts = post.reposts || [];
+    if (!post.reposts.includes(me.handle) &&
+        (post.allowReuse === false || lamhaSettings(lamha.users[usernameKey(post.handle)]).reuse === false))
+      return sendJson(res, 403, { ok: false, error: 'صاحب المنشور قفل إعادة استخدام منشوره' });
     const i = post.reposts.indexOf(me.handle);
     if (i >= 0) post.reposts.splice(i, 1); else post.reposts.push(me.handle);
     saveLamha();
@@ -1756,7 +1892,7 @@ async function handleLamha(req, res, pathname) {
     saveLamha();
     return sendJson(res, 201, { ok: true, post: lamhaPublicPost(post, me) });
   }
-  const mManage = pathname.match(/^\/api\/lamha\/posts\/([\w-]+)\/(edit|delete|report)$/);
+  const mManage = pathname.match(/^\/api\/lamha\/posts\/([\w-]+)\/(edit|delete|report|restore|purge)$/);
   if (mManage && req.method === 'POST') {
     const post = lamha.posts.find(p => p.id === mManage[1]);
     if (!post) return sendJson(res, 404, { ok: false, error: 'المنشور مو موجود' });
@@ -1775,11 +1911,27 @@ async function handleLamha(req, res, pathname) {
     }
     if (post.handle !== me.handle) return sendJson(res, 404, { ok: false, error: 'هذا مو منشورك' });
     if (mManage[2] === 'delete') {
+      /* Recently deleted (settings video): hidden everywhere, restorable
+         for 30 days, media kept until purge/expiry. Free-server disk is
+         temporary, so a reset can still lose it — said in the app. */
+      post.deletedAt = Date.now();
+      me.pinned = (me.pinned || []).filter(id => id !== post.id);
+      saveLamha();
+      return sendJson(res, 200, { ok: true, deleted: true, daysLeft: 30 });
+    }
+    if (mManage[2] === 'restore') {
+      if (!post.deletedAt) return sendJson(res, 400, { ok: false, error: 'المنشور مو محذوف' });
+      if (post.deletedAt < Date.now() - 30 * 86400000)
+        return sendJson(res, 410, { ok: false, error: 'انتهت 30 يوم، ما عاد يقدر يرجع' });
+      delete post.deletedAt; saveLamha();
+      return sendJson(res, 200, { ok: true, post: lamhaPublicPost(post, me) });
+    }
+    if (mManage[2] === 'purge') {
       if (post.mediaFile) try { fs.unlinkSync(path.join(LAMHA_MEDIA_DIR, path.basename(post.mediaFile))); } catch (e) {}
       lamha.posts = lamha.posts.filter(p => p.id !== post.id);
       me.pinned = (me.pinned || []).filter(id => id !== post.id);
       saveLamha();
-      return sendJson(res, 200, { ok: true });
+      return sendJson(res, 200, { ok: true, purged: true });
     }
     let body; try { body = await readJsonBody(req); } catch (e) { return sendJson(res, 400, { ok: false, error: 'بيانات غير صحيحة' }); }
     if (body.cap !== undefined) {
@@ -1789,8 +1941,9 @@ async function handleLamha(req, res, pathname) {
     if (body.cap !== undefined) { post.cap = cleanText(body.cap, 220) || post.cap;
       post.tags = cleanText(body.tags !== undefined ? body.tags : ((post.cap.match(/#\S+/g) || []).join(' ')), 120); }
     if (body.edit !== undefined) post.edit = lamhaCleanEdit(body.edit);
-    if (body.visibility !== undefined) post.visibility = body.visibility === 'private' ? 'private' : 'public';
+    if (body.visibility !== undefined) post.visibility = ['private','friends'].includes(body.visibility) ? body.visibility : 'public';
     if (body.commentsOff !== undefined) post.commentsOff = !!body.commentsOff;
+    if (body.allowReuse !== undefined) post.allowReuse = !!body.allowReuse;
     saveLamha();
     return sendJson(res, 200, { ok: true, post: lamhaPublicPost(post, me) });
   }
@@ -1832,7 +1985,10 @@ async function handleLamha(req, res, pathname) {
     const i = me.following.indexOf(target.handle);
     if (i >= 0) me.following.splice(i, 1); else me.following.push(target.handle);
     saveLamha();
-    return sendJson(res, 200, { ok: true, following: me.following });
+    const isFriend = me.following.includes(target.handle);
+    return sendJson(res, 200, { ok: true, following: me.following, friends: me.following,
+      followingCount: me.following.length, friendsCount: me.following.length,
+      isFriend, friendByMe: isFriend, target: lamhaPublicUser(target, me) });
   }
   return sendJson(res, 404, { ok: false, error: 'not found' });
 }
@@ -1859,7 +2015,7 @@ const server = http.createServer(async (req, res) => {
     });
   } else if (pathname === '/health') {
     sendJson(res, 200, { ok: true, version: 'online-3', players: players.size,
-      accounts: Object.keys(accounts).length, lamhaUsers: Object.keys(lamha.users).length, lamhaPosts: lamha.posts.length, lamhaLives: lamhaLiveList().length, lamhaMessages: true, lamhaMessageImages: true, lamhaMessageAudio: true, lamhaChatBar: true, lamhaGlobal: true, lamhaReposts: true, lamhaAccountSwitchLimit: 3, lamhaUniqueEmail: true, lamhaPostGridCover: true, lamhaFeedDisplayName: true, lamhaProfileNoCountryLanguage: true, lamhaSupport: true, lamhaComplaints: true, lamhaComplaintsApp: true, lamhaComplaintsAppButtonRemoved: true, lamhaComplaintAutoInbox: true, lamhaComplaintDirect: true, lamhaSupportOwnerClaimed: !!lamha.supportOwnerHash, lamhaAccountsNeverVanish: true, lamhaModerationAI: true, lamhaAdminApp: true, lamhaAdminDirect: true, lamhaAdminOwnerClaimed: !!lamha.adminOwnerHash, lamhaAutoBan: lamhaModSettings().autoBan, lamhaModerationEnabled: lamhaModSettings().enabled, lamhaBannedUsers: Object.values(lamha.users).filter(u => lamhaBanned(u)).length, lamhaModerationActions: lamha.moderationLog.length, lamhaSupportAdminConfigured: lamhaSupportAdminConfigured(), lamhaSupportTickets: lamha.supportTickets.length, lamhaGoogle: true, lamhaGoogleConfigured: lamhaGoogleConfigured(), lamhaVideoMaxBytes: LAMHA_VIDEO_MAX_BYTES, lamhaMediaBudgetBytes: LAMHA_MEDIA_BUDGET_BYTES, factionLeaders: factionLeaders(),
+      accounts: Object.keys(accounts).length, lamhaUsers: Object.keys(lamha.users).length, lamhaPosts: lamha.posts.filter(p => !p.deletedAt).length, lamhaLives: lamhaLiveList().length, lamhaMessages: true, lamhaMessageImages: true, lamhaMessageAudio: true, lamhaChatBar: true, lamhaLivePhotoUI: true, lamhaLiveGuests: true, lamhaLiveGuestGrid: true, lamhaVideoViews: true, lamhaFollowFriend: true, lamhaSettingsVideo: true, lamhaRecentlyDeleted: true, lamhaContentPrefs: true, lamhaMutedAccounts: true, lamhaAnalyticsTabs: true, lamhaSecurityCheck: true, lamhaGlobal: true, lamhaReposts: true, lamhaAccountSwitchLimit: 3, lamhaUniqueEmail: true, lamhaPostGridCover: true, lamhaFeedDisplayName: true, lamhaProfileNoCountryLanguage: true, lamhaSupport: true, lamhaComplaints: true, lamhaComplaintsApp: true, lamhaComplaintsAppButtonRemoved: true, lamhaComplaintAutoInbox: true, lamhaComplaintDirect: true, lamhaComplaintDirectNotify: true, lamhaSupportOwnerClaimed: !!lamha.supportOwnerHash, lamhaAccountsNeverVanish: true, lamhaModerationAI: true, lamhaAdminApp: true, lamhaAdminDirect: true, lamhaAdminOwnerClaimed: !!lamha.adminOwnerHash, lamhaAutoBan: lamhaModSettings().autoBan, lamhaModerationEnabled: lamhaModSettings().enabled, lamhaBannedUsers: Object.values(lamha.users).filter(u => lamhaBanned(u)).length, lamhaModerationActions: lamha.moderationLog.length, lamhaSupportAdminConfigured: lamhaSupportAdminConfigured(), lamhaSupportTickets: lamha.supportTickets.length, lamhaGoogle: true, lamhaGoogleConfigured: lamhaGoogleConfigured(), lamhaVideoMaxBytes: LAMHA_VIDEO_MAX_BYTES, lamhaMediaBudgetBytes: LAMHA_MEDIA_BUDGET_BYTES, factionLeaders: factionLeaders(),
       uptimeSec: Math.floor((Date.now() - SERVER_STARTED_AT) / 1000),
       memoryMB: Math.round(process.memoryUsage().rss / 1048576) });
   } else { res.writeHead(404); res.end('not found'); }
