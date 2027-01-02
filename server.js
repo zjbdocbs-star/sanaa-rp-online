@@ -1,4 +1,5 @@
-// صنعاء رول بلاي — خادم الأونلاين (حسابات بريد + صوت قرباني + راديو فصائل + مهام)
+// خادم لمحة — برنامج خادم إنترنت مستقل من تصميمنا: منصة لمحة والشكاوى
+// والإدارة ولعبة «الحياة الواقعية» على خادم واحد، بحفظ خارجي مجاني اختياري.
 // خادم WebSocket بلا أي مكتبات خارجية (Node.js فقط). الصوت نفسه WebRTC بين
 // المتصفحات؛ الخادم يمرّر إشارات الاتصال فقط بين اللاعبين القريبين.
 const http = require('http');
@@ -6,6 +7,9 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+// روز كيدز مدمجة في خادم اللعبة بقرار محمد «اربطه با خادم العبه»:
+// وحدة منفصلة ببياناتها تحت /rose-kids/، لا تلمس حسابات اللعبة.
+const roseKids = require('./rose-kids');
 
 const PORT = process.env.PORT || 8765;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -147,6 +151,356 @@ const MAX_PLAYERS = 200; // efficient cap for the free 512MB host
 const players = new Map(); // id -> {id,name,faction,x,y,dir,color,ws}
 let nextId = 1;
 
+/* ===== خادم لمحة — الحفظ الخارجي المجاني =====
+   Mohammed chose: stay free and move data outside Render, then asked
+   for our own internet server program ("خادم لمحة") that Lamha,
+   complaints, admin and the game all run on. Render's free disk is
+   ephemeral, so when these env vars are set the whole server state
+   (game accounts + sessions, faction state, Lamha users/posts/
+   messages/support/complaints/moderation/bans/sessions/owner claims)
+   is snapshotted to S3-compatible object storage outside Render and
+   video files are uploaded there too; a redeploy then restores from
+   outside instead of starting empty. Works with Neon Object Storage
+   (free 5GB/project, no card) or Backblaze B2 (first 10GB free, no
+   card for a private bucket). Cloudflare R2 also works technically
+   but needs a payment method to activate, so it is not the guide's
+   recommendation. Secrets live ONLY in Render env vars — never in
+   code, APKs or GitHub. Without the vars the server runs exactly as
+   before on local files. */
+const EXTERNAL_TEST_DIR = String(process.env.LAMHA_EXTERNAL_STORAGE_TEST_DIR || '').trim();
+const EXTERNAL_ENDPOINT = String(process.env.LAMHA_EXTERNAL_STORAGE_ENDPOINT || '').trim().replace(/\/+$/, '');
+const EXTERNAL_REGION = String(process.env.LAMHA_EXTERNAL_STORAGE_REGION || 'us-east-1').trim() || 'us-east-1';
+const EXTERNAL_BUCKET = String(process.env.LAMHA_EXTERNAL_STORAGE_BUCKET || '').trim();
+const EXTERNAL_ACCESS_KEY = String(process.env.LAMHA_EXTERNAL_STORAGE_ACCESS_KEY_ID || '').trim();
+const EXTERNAL_SECRET_KEY = String(process.env.LAMHA_EXTERNAL_STORAGE_SECRET_ACCESS_KEY || '').trim();
+const EXTERNAL_PREFIX = (String(process.env.LAMHA_EXTERNAL_STORAGE_PREFIX || 'lamha-server').trim() || 'lamha-server').replace(/^\/+|\/+$/g, '');
+const EXTERNAL_RESTORE_KEY = String(process.env.LAMHA_EXTERNAL_RESTORE_KEY || '').trim();
+const EXTERNAL_STATE_MAX_BYTES = Math.max(1024 * 1024, Number(process.env.LAMHA_EXTERNAL_STATE_MAX_BYTES) || 64 * 1024 * 1024);
+const externalConfigured = !!EXTERNAL_TEST_DIR
+  || !!(EXTERNAL_ENDPOINT && EXTERNAL_BUCKET && EXTERNAL_ACCESS_KEY && EXTERNAL_SECRET_KEY);
+const externalStatus = {
+  configured: externalConfigured,
+  ready: false,
+  blocked: false,
+  pending: false,
+  revision: 0,
+  savedAt: null,
+  loadedAt: null,
+  lastError: null,
+  lastBackupDate: null,
+};
+let externalDirty = false;
+let externalFlushing = null;
+let externalTimer = null;
+let externalRetryTimer = null;
+
+function externalKey(name) { return EXTERNAL_PREFIX + '/' + name; }
+function externalSafeError(e) {
+  const msg = String((e && e.message) || e || 'external storage error')
+    .replace(/https?:\/\/[^\s]+/g, '[endpoint]').slice(0, 240);
+  return msg;
+}
+function externalTestPath(key) {
+  const p = path.normalize(path.join(EXTERNAL_TEST_DIR, key));
+  if (!p.startsWith(path.normalize(EXTERNAL_TEST_DIR))) throw new Error('bad external key');
+  return p;
+}
+function s3EncodeSegment(s) {
+  return encodeURIComponent(s).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+}
+function externalS3Request(method, key, opts) {
+  opts = opts || {};
+  return new Promise((resolve, reject) => {
+    let url;
+    try { url = new URL(EXTERNAL_ENDPOINT + '/' + s3EncodeSegment(EXTERNAL_BUCKET) + '/'
+      + key.split('/').map(s3EncodeSegment).join('/')); }
+    catch (e) { return reject(new Error('رابط التخزين الخارجي غير صحيح')); }
+    const now = new Date();
+    const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
+    const dateStamp = amzDate.slice(0, 8);
+    const payloadHash = opts.body ? crypto.createHash('sha256').update(opts.body).digest('hex')
+      : 'UNSIGNED-PAYLOAD';
+    const headers = {
+      host: url.host,
+      'x-amz-content-sha256': payloadHash,
+      'x-amz-date': amzDate,
+    };
+    if (opts.range) headers.range = opts.range;
+    const signedHeaders = Object.keys(headers).sort().join(';');
+    const canonicalHeaders = Object.keys(headers).sort()
+      .map(k => k + ':' + String(headers[k]).trim() + '\n').join('');
+    const canonicalRequest = [method, url.pathname, '', canonicalHeaders, signedHeaders, payloadHash].join('\n');
+    const scope = dateStamp + '/' + EXTERNAL_REGION + '/s3/aws4_request';
+    const stringToSign = ['AWS4-HMAC-SHA256', amzDate, scope,
+      crypto.createHash('sha256').update(canonicalRequest).digest('hex')].join('\n');
+    const hmac = (k, v) => crypto.createHmac('sha256', k).update(v).digest();
+    const signingKey = hmac(hmac(hmac(hmac('AWS4' + EXTERNAL_SECRET_KEY, dateStamp), EXTERNAL_REGION), 's3'), 'aws4_request');
+    const signature = crypto.createHmac('sha256', signingKey).update(stringToSign).digest('hex');
+    headers.Authorization = 'AWS4-HMAC-SHA256 Credential=' + EXTERNAL_ACCESS_KEY + '/' + scope
+      + ', SignedHeaders=' + signedHeaders + ', Signature=' + signature;
+    if (opts.contentType) headers['Content-Type'] = opts.contentType;
+    if (opts.contentLength != null) headers['Content-Length'] = opts.contentLength;
+    const lib = url.protocol === 'http:' ? http : https;
+    const req = lib.request(url, { method, headers, timeout: opts.timeout || 120000 }, res => {
+      if (opts.stream) return resolve({ status: res.statusCode, headers: res.headers, stream: res });
+      const chunks = []; let size = 0;
+      res.on('data', c => { size += c.length; if (size <= EXTERNAL_STATE_MAX_BYTES + 1024 * 1024) chunks.push(c); });
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+    });
+    req.on('timeout', () => req.destroy(new Error('انتهت مهلة التخزين الخارجي')));
+    req.on('error', reject);
+    if (opts.bodyFile) {
+      const rs = fs.createReadStream(opts.bodyFile);
+      rs.on('error', e => { req.destroy(); reject(e); });
+      rs.pipe(req);
+    } else req.end(opts.body || undefined);
+  });
+}
+async function externalPutBuffer(key, buf, contentType) {
+  if (EXTERNAL_TEST_DIR) {
+    const p = externalTestPath(key);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    const tmp = p + '.tmp-' + process.pid;
+    fs.writeFileSync(tmp, buf, { mode: 0o600 });
+    fs.renameSync(tmp, p);
+    return;
+  }
+  const r = await externalS3Request('PUT', key, { body: buf, contentType: contentType || 'application/octet-stream', contentLength: buf.length });
+  if (r.status < 200 || r.status >= 300) throw new Error('external PUT failed HTTP ' + r.status);
+}
+async function externalPutFile(key, file, contentType, size) {
+  if (EXTERNAL_TEST_DIR) {
+    const p = externalTestPath(key);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    const tmp = p + '.tmp-' + process.pid;
+    fs.copyFileSync(file, tmp);
+    fs.renameSync(tmp, p);
+    return;
+  }
+  const r = await externalS3Request('PUT', key, { bodyFile: file, contentType: contentType || 'application/octet-stream', contentLength: size, timeout: 600000 });
+  if (r.status < 200 || r.status >= 300) throw new Error('external media PUT failed HTTP ' + r.status);
+}
+async function externalGetBuffer(key) {
+  if (EXTERNAL_TEST_DIR) {
+    try { return fs.readFileSync(externalTestPath(key)); }
+    catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  }
+  const r = await externalS3Request('GET', key, {});
+  if (r.status === 404) return null;
+  if (r.status < 200 || r.status >= 300) throw new Error('external GET failed HTTP ' + r.status);
+  return r.body;
+}
+async function externalDelete(key) {
+  if (!externalConfigured || !key) return;
+  if (EXTERNAL_TEST_DIR) {
+    try { fs.unlinkSync(externalTestPath(key)); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    return;
+  }
+  const r = await externalS3Request('DELETE', key, {});
+  if (r.status >= 400 && r.status !== 404) throw new Error('external DELETE failed HTTP ' + r.status);
+}
+function externalDeleteLater(key) {
+  if (!externalConfigured || !key) return;
+  externalDelete(key).catch(e => {
+    externalStatus.lastError = externalSafeError(e);
+    console.error('[external] delete failed:', externalStatus.lastError);
+  });
+}
+async function externalGetStream(key, range) {
+  if (EXTERNAL_TEST_DIR) {
+    const p = externalTestPath(key);
+    let stat; try { stat = fs.statSync(p); } catch (e) { return { status: 404, headers: {}, stream: null }; }
+    let start = 0, end = stat.size - 1, status = 200;
+    const m = String(range || '').match(/^bytes=(\d*)-(\d*)$/);
+    if (m && (m[1] || m[2])) {
+      start = m[1] ? Number(m[1]) : Math.max(0, stat.size - Number(m[2]));
+      end = m[1] && m[2] ? Number(m[2]) : stat.size - 1;
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= stat.size)
+        return { status: 416, headers: { 'content-range': 'bytes */' + stat.size }, stream: null };
+      end = Math.min(end, stat.size - 1); status = 206;
+    }
+    return { status, headers: { 'content-length': String(end - start + 1),
+      ...(status === 206 ? { 'content-range': `bytes ${start}-${end}/${stat.size}` } : {}) },
+      stream: fs.createReadStream(p, { start, end }) };
+  }
+  return externalS3Request('GET', key, { stream: true, range: range || undefined, timeout: 600000 });
+}
+function externalSnapshotPayload() {
+  return {
+    format: 'lamha-server-state', version: 1,
+    revision: externalStatus.revision + 1,
+    savedAt: new Date().toISOString(),
+    accounts, factionState,
+    gameSessions: [...sessions.entries()],
+    lamha,
+  };
+}
+async function flushExternalState() {
+  if (!externalConfigured || externalStatus.blocked) return false;
+  if (externalFlushing) return externalFlushing;
+  externalFlushing = (async () => {
+    while (externalDirty) {
+      externalDirty = false;
+      externalStatus.pending = true;
+      try {
+        const payload = externalSnapshotPayload();
+        const data = JSON.stringify(payload);
+        const wrapper = JSON.stringify({
+          checksum: crypto.createHash('sha256').update(data).digest('hex'), data: payload,
+        });
+        const buf = Buffer.from(wrapper, 'utf8');
+        if (buf.length > EXTERNAL_STATE_MAX_BYTES)
+          throw new Error('حالة الخادم أكبر من حد الحفظ الخارجي الآمن (' + Math.round(EXTERNAL_STATE_MAX_BYTES / 1048576) + 'MB)، ما انحفظت خارجيًا');
+        const today = new Date().toISOString().slice(0, 10);
+        if (externalStatus.lastBackupDate !== today) {
+          await externalPutBuffer(externalKey('backups/state-' + today + '.json'), buf, 'application/json');
+          externalStatus.lastBackupDate = today;
+        }
+        await externalPutBuffer(externalKey('state/current.json'), buf, 'application/json');
+        externalStatus.revision = payload.revision;
+        externalStatus.savedAt = payload.savedAt;
+        externalStatus.ready = true;
+        externalStatus.lastError = null;
+      } catch (e) {
+        externalDirty = true;
+        externalStatus.lastError = externalSafeError(e);
+        console.error('[external] state save failed (local copy kept, will retry):', externalStatus.lastError);
+        if (externalRetryTimer) clearTimeout(externalRetryTimer);
+        externalRetryTimer = setTimeout(() => { flushExternalState().catch(() => {}); }, 30000);
+        externalRetryTimer.unref?.();
+        break;
+      } finally {
+        externalStatus.pending = externalDirty;
+      }
+    }
+    return !externalDirty;
+  })();
+  try { return await externalFlushing; }
+  finally { externalFlushing = null; externalStatus.pending = externalDirty; }
+}
+function scheduleExternalSave() {
+  if (!externalConfigured || externalStatus.blocked) return;
+  externalDirty = true;
+  externalStatus.pending = true;
+  if (externalTimer) clearTimeout(externalTimer);
+  externalTimer = setTimeout(() => { flushExternalState().catch(() => {}); }, 300);
+  externalTimer.unref?.();
+}
+function externalStateCounts(s) {
+  if (!s) return 0;
+  return Object.keys(s.accounts || {}).length
+    + Object.keys((s.lamha && s.lamha.users) || {}).length
+    + (((s.lamha && s.lamha.posts) || []).length)
+    + (((s.lamha && s.lamha.supportTickets) || []).length);
+}
+function applyExternalState(s) {
+  accounts = (s.accounts && typeof s.accounts === 'object') ? s.accounts : {};
+  factionState = (s.factionState && s.factionState.factions) ? s.factionState : { factions: {} };
+  sessions.clear();
+  for (const [k, v] of (Array.isArray(s.gameSessions) ? s.gameSessions : []))
+    if (v && v.expiresAt > Date.now()) sessions.set(k, v);
+  lamha = (s.lamha && s.lamha.users && Array.isArray(s.lamha.posts)) ? s.lamha
+    : { users: {}, posts: [], messages: [], supportTickets: [], supportOwnerHash: '', adminOwnerHash: '', moderationLog: [], moderationSettings: { enabled: true, autoBan: true }, sessions: {} };
+  if (!Array.isArray(lamha.messages)) lamha.messages = [];
+  if (!Array.isArray(lamha.supportTickets)) lamha.supportTickets = [];
+  if (!Array.isArray(lamha.moderationLog)) lamha.moderationLog = [];
+if (!Array.isArray(lamha.liveHistory)) lamha.liveHistory = [];
+if (!Array.isArray(lamha.liveHistory)) lamha.liveHistory = [];
+  if (!lamha.sessions || typeof lamha.sessions !== 'object') lamha.sessions = {};
+  lamhaSessions.clear();
+  for (const [k, v] of Object.entries(lamha.sessions)) lamhaSessions.set(k, v);
+  externalStatus.revision = Number(s.revision) || 0;
+}
+async function migrateLocalMediaToExternal() {
+  if (!externalConfigured || externalStatus.blocked) return;
+  let changed = false;
+  for (const p of lamha.posts) {
+    if (!p.mediaFile || p.mediaKey) continue;
+    const file = path.join(LAMHA_MEDIA_DIR, path.basename(p.mediaFile));
+    if (!fs.existsSync(file)) continue;
+    try {
+      const key = externalKey('media/' + path.basename(p.mediaFile));
+      await externalPutFile(key, file, p.mediaType || 'video/mp4', fs.statSync(file).size);
+      p.mediaKey = key; changed = true;
+    } catch (e) {
+      externalStatus.lastError = externalSafeError(e);
+      console.error('[external] media migration failed:', externalStatus.lastError);
+    }
+  }
+  if (changed) { saveLamha(); await flushExternalState(); }
+}
+async function externalInit() {
+  if (!externalConfigured) return;
+  try {
+    const key = EXTERNAL_RESTORE_KEY || externalKey('state/current.json');
+    const buf = await externalGetBuffer(key);
+    if (!buf) {
+      // First setup: migrate whatever the current Render disk holds.
+      externalStatus.ready = true;
+      externalDirty = true;
+      await migrateLocalMediaToExternal();
+      await flushExternalState();
+      console.log('[external] migrated current local state to external storage');
+      return;
+    }
+    const wrapper = JSON.parse(buf.toString('utf8'));
+    const dataText = JSON.stringify(wrapper.data);
+    const checksum = crypto.createHash('sha256').update(dataText).digest('hex');
+    if (!wrapper.data || wrapper.data.format !== 'lamha-server-state' || checksum !== wrapper.checksum)
+      throw new Error('النسخة الخارجية غير سليمة، ما استبدلنا البيانات الحالية');
+    const localSnapshot = { accounts, lamha };
+    if (externalStateCounts(localSnapshot) > 0 && externalStateCounts(wrapper.data) === 0) {
+      externalStatus.ready = true;
+      externalDirty = true;
+      await migrateLocalMediaToExternal();
+      await flushExternalState();
+      console.log('[external] external state was empty; migrated local state instead');
+      return;
+    }
+    if (externalStateCounts(localSnapshot) > 0) {
+      // Never silently discard a differing local disk: keep a copy outside.
+      try {
+        const localPayload = externalSnapshotPayload();
+        const localData = JSON.stringify(localPayload);
+        await externalPutBuffer(externalKey('backups/local-before-restore-' + Date.now() + '.json'),
+          Buffer.from(JSON.stringify({ checksum: crypto.createHash('sha256').update(localData).digest('hex'), data: localPayload }), 'utf8'),
+          'application/json');
+      } catch (e) { console.error('[external] local backup before restore failed:', externalSafeError(e)); }
+    }
+    applyExternalState(wrapper.data);
+    externalStatus.ready = true;
+    externalStatus.loadedAt = new Date().toISOString();
+    externalStatus.savedAt = wrapper.data.savedAt || null;
+    externalStatus.lastError = null;
+    saveAccounts(); saveFactionState(); saveLamha();
+    await migrateLocalMediaToExternal();
+    await flushExternalState();
+    console.log('[external] restored server state from external storage, revision ' + externalStatus.revision);
+  } catch (e) {
+    // Honest failure: run on local files, do NOT overwrite the outside
+    // copy we could not read. Fix env vars and restart to retry.
+    externalStatus.blocked = true;
+    externalStatus.ready = false;
+    externalStatus.lastError = externalSafeError(e);
+    console.error('[external] init failed; running on local disk only, external copy untouched:', externalStatus.lastError);
+  }
+}
+function externalHealth() {
+  return {
+    lamhaServer: 'خادم لمحة', lamhaServerVersion: '1.0.0',
+    externalStorageConfigured: externalStatus.configured,
+    externalStorageReady: externalStatus.ready,
+    externalStorageBlocked: externalStatus.blocked,
+    externalStoragePending: externalStatus.pending,
+    externalStateRevision: externalStatus.revision,
+    externalStateSavedAt: externalStatus.savedAt,
+    externalStateLoadedAt: externalStatus.loadedAt,
+    externalStorageError: externalStatus.lastError,
+    lamhaExternalPersistence: externalStatus.configured && externalStatus.ready && !externalStatus.blocked,
+  };
+}
+
+
 // --- Accounts (required: no entry without an account) ---
 const ACCOUNTS_FILE = process.env.ACCOUNTS_FILE || path.join(__dirname, 'data', 'accounts.json');
 const SESSION_COOKIE = 'sanaa_session';
@@ -161,6 +515,7 @@ function saveAccounts() {
   fs.writeFileSync(tmp, JSON.stringify(accounts, null, 2), { mode: 0o600 });
   fs.renameSync(tmp, ACCOUNTS_FILE);
   try { fs.chmodSync(ACCOUNTS_FILE, 0o600); } catch (e) {}
+  scheduleExternalSave();
 }
 // Mohammed: "وا كل ثلات أشهر يتم اختيار قائد أي فصيله من انضم
 // تلقاي" — every 3 months the server automatically chooses each
@@ -187,6 +542,7 @@ function saveFactionState() {
   fs.writeFileSync(tmp, JSON.stringify(factionState, null, 2), { mode: 0o600 });
   fs.renameSync(tmp, FACTION_STATE_FILE);
   try { fs.chmodSync(FACTION_STATE_FILE, 0o600); } catch (e) {}
+  scheduleExternalSave();
 }
 function addLeaderTerm(date) {
   if (LEADER_TERM_MS > 0) return new Date(date.getTime() + LEADER_TERM_MS);
@@ -308,6 +664,7 @@ function startSession(req, res, usernameKeyValue) {
   const token = crypto.randomBytes(32).toString('base64url');
   const key = crypto.createHash('sha256').update(token).digest('hex');
   sessions.set(key, { usernameKey: usernameKeyValue, expiresAt: Date.now() + SESSION_MS });
+  scheduleExternalSave();
   res.setHeader('Set-Cookie', sessionCookie(req, token, Math.floor(SESSION_MS / 1000)));
 }
 function publicAccount(a) {
@@ -350,7 +707,7 @@ async function handleAuth(req, res, pathname) {
   }
   if (pathname === '/api/logout' && req.method === 'POST') {
     const token = parseCookies(req)[SESSION_COOKIE];
-    if (token) sessions.delete(crypto.createHash('sha256').update(token).digest('hex'));
+    if (token) { sessions.delete(crypto.createHash('sha256').update(token).digest('hex')); scheduleExternalSave(); }
     res.setHeader('Set-Cookie', sessionCookie(req, '', 0));
     return sendJson(res, 200, { ok: true });
   }
@@ -474,7 +831,9 @@ const LAMHA_FILE = process.env.LAMHA_FILE || path.join(path.dirname(ACCOUNTS_FIL
 const LAMHA_MEDIA_DIR = process.env.LAMHA_MEDIA_DIR || path.join(path.dirname(LAMHA_FILE), 'lamha-media');
 const LAMHA_VIDEO_MAX_BYTES = 100 * 1024 * 1024;
 const LAMHA_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
-const LAMHA_MEDIA_BUDGET_BYTES = 512 * 1024 * 1024;
+const LAMHA_MEDIA_BUDGET_BYTES = Number(process.env.LAMHA_EXTERNAL_MEDIA_BUDGET_BYTES) > 0
+  ? Number(process.env.LAMHA_EXTERNAL_MEDIA_BUDGET_BYTES)
+  : (externalConfigured ? Math.floor(4.5 * 1024 * 1024 * 1024) : 512 * 1024 * 1024);
 const LAMHA_VIDEO_TYPES = new Set(['video/mp4','video/webm','video/quicktime','video/3gpp','video/x-m4v','video/mpeg']);
 let lamha = { users: {}, posts: [], messages: [], supportTickets: [], supportOwnerHash: '', adminOwnerHash: '', moderationLog: [], moderationSettings: { enabled: true, autoBan: true } };
 try { const p = JSON.parse(fs.readFileSync(LAMHA_FILE, 'utf8')); if (p && p.users && Array.isArray(p.posts)) lamha = p; } catch (e) {}
@@ -483,8 +842,9 @@ if (!Array.isArray(lamha.supportTickets)) lamha.supportTickets = [];
 if (typeof lamha.supportOwnerHash !== 'string') lamha.supportOwnerHash = '';
 if (typeof lamha.adminOwnerHash !== 'string') lamha.adminOwnerHash = '';
 if (!Array.isArray(lamha.moderationLog)) lamha.moderationLog = [];
+if (!Array.isArray(lamha.liveHistory)) lamha.liveHistory = [];
 if (!lamha.moderationSettings || typeof lamha.moderationSettings !== 'object') lamha.moderationSettings = { enabled: true, autoBan: true };
-lamha.posts = lamha.posts.filter(p => !p.mediaFile || fs.existsSync(path.join(LAMHA_MEDIA_DIR, path.basename(p.mediaFile))));
+lamha.posts = lamha.posts.filter(p => !p.mediaFile || p.mediaKey || fs.existsSync(path.join(LAMHA_MEDIA_DIR, path.basename(p.mediaFile))));
 /* Sessions persist (hashed) in lamha.json so a plain free-server
    restart keeps people logged in; a redeploy still wipes the whole
    ephemeral disk, and then the phone re-creates/logs in the same
@@ -693,7 +1053,6 @@ function lamhaBanInfo(u) {
 }
 function lamhaModLog(entry) {
   lamha.moderationLog.push(Object.assign({ id: 'MOD-' + crypto.randomBytes(4).toString('hex').toUpperCase(), at: Date.now() }, entry));
-  if (lamha.moderationLog.length > 500) lamha.moderationLog = lamha.moderationLog.slice(-500);
 }
 function lamhaRevokeSessions(handle) { lamhaSessionRevokeHandle(handle); }
 function lamhaEndLivesOf(handle) {
@@ -1010,6 +1369,7 @@ function saveLamha() {
   fs.writeFileSync(tmp, JSON.stringify(lamha), { mode: 0o600 });
   fs.renameSync(tmp, LAMHA_FILE);
   try { fs.chmodSync(LAMHA_FILE, 0o600); } catch (e) {}
+  scheduleExternalSave();
 }
 function lamhaUser(req) {
   const m = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
@@ -1068,7 +1428,15 @@ function lamhaCleanEdit(e) {
     text: cleanText(e.text || '', 80), mute: !!e.mute,
     speed: [0.5,0.75,1,1.25,1.5,2].includes(Number(e.speed)) ? Number(e.speed) : 1 };
 }
-const lamhaLives = new Map(); // id -> live room (in-memory only; free server)
+const lamhaLives = new Map(); // live rooms are connections (ephemeral); their record/settings/chat/guests persist in lamha.liveHistory, saved externally
+function lamhaCloseLiveHistory(live) {
+  const rec = (lamha.liveHistory || []).find(r => r.id === live.id && !r.endedAt);
+  if (!rec) return;
+  rec.endedAt = Date.now();
+  rec.peakViewers = Math.max(rec.peakViewers || 0, live.viewers ? live.viewers.size : 0);
+  rec.guests = live.guests ? [...live.guests.values()].map(g => ({ handle: g.handle, name: g.name, state: g.state })) : [];
+  rec.chat = (live.chat || []).slice(-100);
+}
 function lamhaLiveList() {
   const now = Date.now();
   for (const [id, l] of lamhaLives) if (now - l.lastSeen > 45000) lamhaLives.delete(id);
@@ -1377,19 +1745,25 @@ function lamhaMediaBytes(p) {
   if (p.mediaBytes) return Number(p.mediaBytes) || 0;
   return p.media ? Math.floor(String(p.media).length * 3 / 4) : 0;
 }
-function lamhaPruneMedia(keepId) {
-  lamha.posts = lamha.posts.slice(-200);
-  let total = lamha.posts.reduce((n, p) => n + lamhaMediaBytes(p), 0);
-  while (total > LAMHA_MEDIA_BUDGET_BYTES) {
-    const i = lamha.posts.findIndex(p => p.id !== keepId);
-    if (i < 0) break;
-    const [old] = lamha.posts.splice(i, 1);
-    total -= lamhaMediaBytes(old);
-    if (old.mediaFile) { try { fs.unlinkSync(path.join(LAMHA_MEDIA_DIR, path.basename(old.mediaFile))); } catch (e) {} }
-    Object.values(lamha.users).forEach(u => { if (u.pinned) u.pinned = u.pinned.filter(id => id !== old.id); });
-  }
+function lamhaDeleteMediaFiles(post) {
+  if (!post) return;
+  if (post.mediaFile) { try { fs.unlinkSync(path.join(LAMHA_MEDIA_DIR, path.basename(post.mediaFile))); } catch (e) {} }
+  if (post.mediaKey) externalDeleteLater(post.mediaKey);
 }
-function lamhaServeMedia(req, res, id) {
+/* Mohammed 2026-12-30: «ما ينمسح ال لو صاحب الحساب مسحه» — nothing is
+   permanently auto-deleted for storage/redeploy. When storage is full we
+   STOP new uploads with a clear message instead of deleting old content.
+   Permanent deletion only by the account owner (own post purge / delete
+   account). Moderation hides/bans, never permanently deletes. */
+function lamhaMediaUsedBytes() {
+  return lamha.posts.reduce((n, p) => n + lamhaMediaBytes(p), 0);
+}
+function lamhaStorageFull(incomingBytes) {
+  return lamhaMediaUsedBytes() + (Number(incomingBytes) || 0) > LAMHA_MEDIA_BUDGET_BYTES;
+}
+const LAMHA_STORAGE_FULL_MSG = 'التخزين المجاني امتلأ، فوقفنا الرفع الجديد وما مسحنا أي شيء قديم. كل حساباتكم ومنشوراتكم محفوظة؛ الرفع يرجع بعد ما يوسّع صاحب الخادم التخزين.';
+function lamhaPruneMedia() { /* kept as no-op: never deletes */ }
+async function lamhaServeMedia(req, res, id) {
   const post = lamha.posts.find(p => p.id === id && p.mediaFile);
   if (!post) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('المنشور مو موجود'); }
   let me = lamhaUser(req);
@@ -1398,7 +1772,27 @@ function lamhaServeMedia(req, res, id) {
       if (hk) me = lamha.users[hk] || null; } } catch (e) {} }
   if (!lamhaCanSeePost(post, me)) { res.writeHead(403); return res.end('private'); }
   const file = path.join(LAMHA_MEDIA_DIR, path.basename(post.mediaFile));
-  let stat; try { stat = fs.statSync(file); } catch (e) { res.writeHead(404); return res.end(); }
+  let stat = null; try { stat = fs.statSync(file); } catch (e) {}
+  if (!stat && post.mediaKey && externalConfigured) {
+    try {
+      const ext = await externalGetStream(post.mediaKey, req.headers.range);
+      if (!ext.stream) { res.writeHead(ext.status || 404); return res.end(); }
+      const extType = LAMHA_VIDEO_TYPES.has(post.mediaType) ? post.mediaType : 'video/mp4';
+      res.writeHead(ext.status, {
+        'Content-Type': extType, 'Accept-Ranges': 'bytes',
+        'Cache-Control': 'public, max-age=86400, immutable', 'X-Content-Type-Options': 'nosniff',
+        ...(ext.headers['content-length'] ? { 'Content-Length': ext.headers['content-length'] } : {}),
+        ...(ext.headers['content-range'] ? { 'Content-Range': ext.headers['content-range'] } : {}),
+      });
+      if (req.method === 'HEAD') { ext.stream.destroy(); return res.end(); }
+      return ext.stream.pipe(res);
+    } catch (e) {
+      externalStatus.lastError = externalSafeError(e);
+      res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('التخزين الخارجي ما رد الحين، جرّب مرة ثانية');
+    }
+  }
+  if (!stat) { res.writeHead(404); return res.end(); }
   const type = LAMHA_VIDEO_TYPES.has(post.mediaType) ? post.mediaType : 'video/mp4';
   const range = String(req.headers.range || '').match(/^bytes=(\d*)-(\d*)$/);
   res.setHeader('Content-Type', type);
@@ -1462,13 +1856,28 @@ function lamhaUploadVideo(req, res, me) {
   out.on('error', () => fail(500, 'الخادم ما قدر يحفظ الفيديو، جرّب مرة ثانية'));
   req.on('end', () => {
     if (done) return;
-    out.end(() => {
+    out.end(async () => {
       if (done) return; done = true;
       if (!size) { try { fs.unlinkSync(tmp); } catch (e) {} return sendJson(res, 400, { ok: false, error: 'اختر فيديو من جوالك' }); }
       try { fs.renameSync(tmp, path.join(LAMHA_MEDIA_DIR, fileName)); }
       catch (e) { try { fs.unlinkSync(tmp); } catch (_) {} return sendJson(res, 500, { ok: false, error: 'الخادم ما قدر يحفظ الفيديو، جرّب مرة ثانية' }); }
+      if (lamhaStorageFull(size)) {
+        try { fs.unlinkSync(path.join(LAMHA_MEDIA_DIR, fileName)); } catch (_) {}
+        return sendJson(res, 507, { ok: false, code: 'STORAGE_FULL', error: LAMHA_STORAGE_FULL_MSG });
+      }
+      let mediaKey = '';
+      if (externalConfigured) {
+        mediaKey = externalKey('media/' + fileName);
+        try {
+          await externalPutFile(mediaKey, path.join(LAMHA_MEDIA_DIR, fileName), type, size);
+        } catch (e) {
+          externalStatus.lastError = externalSafeError(e);
+          try { fs.unlinkSync(path.join(LAMHA_MEDIA_DIR, fileName)); } catch (_) {}
+          return sendJson(res, 503, { ok: false, error: 'ما انحفظ الفيديو في التخزين الخارجي، فما نشرناه. جرّب مرة ثانية' });
+        }
+      }
       const post = { id, handle: me.handle, name: me.name, cap, tags, kind: 'video',
-        mediaFile: fileName, mediaType: type, mediaBytes: size, at: Date.now(), likes: [], comments: [], views: 0,
+        mediaFile: fileName, mediaKey, mediaType: type, mediaBytes: size, at: Date.now(), likes: [], comments: [], views: 0,
         edit, visibility, commentsOff, location, allowDuet, allowStitch };
       lamha.posts.push(post);
       lamhaPruneMedia(post.id);
@@ -1540,7 +1949,6 @@ async function handleLamha(req, res, pathname) {
     if (modMsg) return sendJson(res, modMsg.status, modMsg.body);
     const msg = { id: crypto.randomBytes(8).toString('hex'), from: me.handle, to: other.handle, text, image, audio, at: Date.now(), read: false };
     lamha.messages.push(msg);
-    if (lamha.messages.length > 5000) lamha.messages = lamha.messages.slice(-5000);
     saveLamha();
     return sendJson(res, 201, { ok: true, message: pubMsg(msg) });
   }
@@ -1571,7 +1979,6 @@ async function handleLamha(req, res, pathname) {
       kind, category, complaintType, target, priority, desiredAction, message, steps, diagnostics: lamhaCleanDiagnostics(body.diagnostics),
       status: 'received', reply: '', assignee: 'مساعد محمد', at: now, updatedAt: now };
     lamha.supportTickets.push(ticket);
-    if (lamha.supportTickets.length > 500) lamha.supportTickets = lamha.supportTickets.slice(-500);
     /* Complaints app linked to the admin program: investigate at once —
        search the named person, see the reason, auto-ban (see above). */
     const investigation = kind === 'complaint' ? lamhaInvestigateComplaint(ticket) : null;
@@ -1713,8 +2120,7 @@ async function handleLamha(req, res, pathname) {
         diagnostics: { page: 'admin-assistant' }, status: 'received', reply: '',
         assignee: 'مساعد محمد', at: now, updatedAt: now };
       lamha.supportTickets.push(ticket);
-      if (lamha.supportTickets.length > 500) lamha.supportTickets = lamha.supportTickets.slice(-500);
-      saveLamha();
+        saveLamha();
       return sendJson(res, 201, { ok: true, ticket: lamhaPublicTicket(ticket, true),
         answer: 'أرسلت سؤالك لمساعد محمد برقم ' + ticket.id + ' ✓ بصراحة: الخادم المجاني ما يقدر يناديه وحده لحظة السؤال، فردّه بيظهر هنا أول ما يقرأ قائمته. ولو نسخت سؤالك في محادثتك معه بيصله الآن.' });
     }
@@ -1759,12 +2165,11 @@ async function handleLamha(req, res, pathname) {
     if (action === 'deletePost' || action === 'hidePost' || action === 'unhidePost') {
       const post = lamha.posts.find(x => x.id === String(body.postId || ''));
       if (!post) return sendJson(res, 404, { ok: false, error: 'المنشور مو موجود' });
-      if (action === 'deletePost') {
-        if (post.mediaFile) try { fs.unlinkSync(path.join(LAMHA_MEDIA_DIR, path.basename(post.mediaFile))); } catch (e) {}
-        lamha.posts = lamha.posts.filter(x => x.id !== post.id);
-      } else post.moderationHidden = action === 'hidePost';
+      /* Moderation never permanently deletes owner content (Mohammed
+         2026-12-30): deletePost from admin app becomes hide. */
+      post.moderationHidden = action !== 'unhidePost';
       lamhaModLog({ handle: post.handle, name: post.name || '', source: 'admin-app', cats: [],
-        label: action === 'deletePost' ? 'حذف منشور/فيديو' : action === 'hidePost' ? 'إخفاء منشور/فيديو' : 'إظهار منشور/فيديو',
+        label: action === 'unhidePost' ? 'إظهار منشور/فيديو' : 'إخفاء منشور/فيديو (بدون حذف نهائي)',
         score: 0, excerpt: cleanText(post.cap || '', 200), action, days: 0, permanent: false, strikes: 0 });
       saveLamha();
       return sendJson(res, 200, { ok: true, postId: post.id, action });
@@ -1772,7 +2177,7 @@ async function handleLamha(req, res, pathname) {
     if (action === 'endLive') {
       const live = lamhaLives.get(String(body.liveId || ''));
       if (!live) return sendJson(res, 404, { ok: false, error: 'البث انتهى أو مو موجود' });
-      lamhaLives.delete(live.id);
+      lamhaCloseLiveHistory(live); lamhaLives.delete(live.id);
       lamhaModLog({ handle: live.host, name: live.name, source: 'admin-app', cats: [], label: 'إنهاء بث مباشر',
         score: 0, excerpt: cleanText(live.title || '', 200), action: 'endLive', days: 0, permanent: false, strikes: 0 });
       saveLamha();
@@ -1902,16 +2307,12 @@ async function handleLamha(req, res, pathname) {
     return sendJson(res, 200, { ok: true, me: lamhaPublicUser(me, me) });
   }
   if (pathname === '/api/lamha/posts/deleted' && req.method === 'GET') {
-    const cutoff = Date.now() - 30 * 86400000;
-    for (const p of lamha.posts.filter(x => x.handle === me.handle && x.deletedAt && x.deletedAt < cutoff)) {
-      if (p.mediaFile) try { fs.unlinkSync(path.join(LAMHA_MEDIA_DIR, path.basename(p.mediaFile))); } catch (e) {}
-    }
-    lamha.posts = lamha.posts.filter(x => !(x.handle === me.handle && x.deletedAt && x.deletedAt < cutoff));
-    saveLamha();
+    /* No auto-purge: owner-deleted posts stay restorable until the owner
+       permanently deletes them himself. */
     const deleted = lamha.posts.filter(x => x.handle === me.handle && x.deletedAt)
       .sort((a, b) => b.deletedAt - a.deletedAt)
       .map(x => Object.assign(lamhaPublicPost(x, me),
-        { deletedAt: x.deletedAt, daysLeft: Math.max(0, Math.ceil((x.deletedAt + 30 * 86400000 - Date.now()) / 86400000)) }));
+        { deletedAt: x.deletedAt, daysLeft: null }));
     return sendJson(res, 200, { ok: true, deleted });
   }
   if ((pathname === '/api/lamha/block' || pathname === '/api/lamha/close-friend' || pathname === '/api/lamha/mute') && req.method === 'POST') {
@@ -1950,8 +2351,7 @@ async function handleLamha(req, res, pathname) {
     if (googleOnly ? String(body.confirm || '') !== 'حذف'
         : !(await verifyPassword(String(body.password || ''), me.password)))
       return sendJson(res, 401, { ok: false, error: googleOnly ? 'اكتب «حذف» عشان نحذف حساب جوجل نهائيًا' : 'كلمة المرور خطأ، ما انحذف حسابك' });
-    for (const p of lamha.posts.filter(p => p.handle === me.handle && p.mediaFile))
-      try { fs.unlinkSync(path.join(LAMHA_MEDIA_DIR, path.basename(p.mediaFile))); } catch (e) {}
+    for (const p of lamha.posts.filter(p => p.handle === me.handle)) lamhaDeleteMediaFiles(p);
     lamha.posts = lamha.posts.filter(p => p.handle !== me.handle);
     lamha.supportTickets = lamha.supportTickets.filter(t => t.handle !== me.handle);
     Object.values(lamha.users).forEach(u => { u.following = (u.following || []).filter(h => h !== me.handle); });
@@ -1988,6 +2388,11 @@ async function handleLamha(req, res, pathname) {
       visibility: ['public', 'followers', 'close'].includes(body.visibility) ? body.visibility : 'public',
       commentsOff: !!body.commentsOff, at: Date.now(),
       lastSeen: Date.now(), viewers: new Set(), viewerInfo: new Map(), guests: new Map(), invites: new Set(), signals: [], chat: [] });
+    { const l = lamhaLives.get(id);
+      (lamha.liveHistory = lamha.liveHistory || []).push({ id, host: l.host, name: l.name, title: l.title, topic: l.topic,
+        visibility: l.visibility, commentsOff: l.commentsOff, startedAt: l.at, endedAt: 0,
+        peakViewers: 0, guests: [], chat: [] });
+      saveLamha(); }
     return sendJson(res, 201, { ok: true, live: lamhaLiveList().find(l => l.id === id) });
   }
   const mLive = pathname.match(/^\/api\/lamha\/live\/([\w-]+)\/(end|join|leave|signal|signals|chat|guest-request|guest-invite|guest-accept|guest-remove|guest-decline)$/);
@@ -1998,7 +2403,7 @@ async function handleLamha(req, res, pathname) {
     const action = mLive[2];
     if (action === 'end' && req.method === 'POST') {
       if (live.host !== me.handle) return sendJson(res, 403, { ok: false, error: 'هذا مو بثك' });
-      lamhaLives.delete(live.id);
+      lamhaCloseLiveHistory(live); lamhaLives.delete(live.id); saveLamha();
       return sendJson(res, 200, { ok: true });
     }
     if (action === 'join' && req.method === 'POST') {
@@ -2199,6 +2604,8 @@ async function handleLamha(req, res, pathname) {
       edit: lamhaCleanEdit(body.edit), visibility: body.visibility === 'private' ? 'private' : 'public',
       commentsOff: !!body.commentsOff, location: cleanText(body.location || '', 60),
       allowDuet: body.allowDuet !== false, allowStitch: body.allowStitch !== false };
+    if (lamhaStorageFull(bytes))
+      return sendJson(res, 507, { ok: false, code: 'STORAGE_FULL', error: LAMHA_STORAGE_FULL_MSG });
     post.mediaBytes = bytes;
     lamha.posts.push(post);
     lamhaPruneMedia(post.id);
@@ -2230,17 +2637,15 @@ async function handleLamha(req, res, pathname) {
       post.deletedAt = Date.now();
       me.pinned = (me.pinned || []).filter(id => id !== post.id);
       saveLamha();
-      return sendJson(res, 200, { ok: true, deleted: true, daysLeft: 30 });
+      return sendJson(res, 200, { ok: true, deleted: true, daysLeft: null });
     }
     if (mManage[2] === 'restore') {
       if (!post.deletedAt) return sendJson(res, 400, { ok: false, error: 'المنشور مو محذوف' });
-      if (post.deletedAt < Date.now() - 30 * 86400000)
-        return sendJson(res, 410, { ok: false, error: 'انتهت 30 يوم، ما عاد يقدر يرجع' });
       delete post.deletedAt; saveLamha();
       return sendJson(res, 200, { ok: true, post: lamhaPublicPost(post, me) });
     }
     if (mManage[2] === 'purge') {
-      if (post.mediaFile) try { fs.unlinkSync(path.join(LAMHA_MEDIA_DIR, path.basename(post.mediaFile))); } catch (e) {}
+      lamhaDeleteMediaFiles(post);
       lamha.posts = lamha.posts.filter(p => p.id !== post.id);
       me.pinned = (me.pinned || []).filter(id => id !== post.id);
       saveLamha();
@@ -2282,7 +2687,7 @@ async function handleLamha(req, res, pathname) {
       if (!text) return sendJson(res, 400, { ok: false, error: 'اكتب تعليقك أولًا' });
       const modComment = lamhaModerate(me, text, 'comment');
       if (modComment) return sendJson(res, modComment.status, modComment.body);
-      post.comments = (post.comments || []).slice(-200);
+      post.comments = post.comments || [];
       post.comments.push({ handle: me.handle, name: me.name, text, at: Date.now() });
     }
     saveLamha();
@@ -2312,6 +2717,10 @@ async function handleLamha(req, res, pathname) {
 const server = http.createServer(async (req, res) => {
   let pathname = '/'; let urlObj = null;
   try { urlObj = new URL(req.url, 'http://localhost'); pathname = urlObj.pathname; } catch (e) {}
+  if (pathname === '/rose-kids' || pathname.startsWith('/rose-kids/')) {
+    req.url = req.url.replace(/^\/rose-kids(?=\/|\?|$)/, '') || '/';
+    return roseKids.handle(req, res);
+  }
   if (pathname.startsWith('/api/lamha/')) return handleLamha(req, res, pathname);
   if (pathname.startsWith('/api/game/')) return handleGameApi(req, res, pathname, urlObj);
   if (pathname.startsWith('/api/')) return handleAuth(req, res, pathname);
@@ -2330,8 +2739,8 @@ const server = http.createServer(async (req, res) => {
       res.end(data);
     });
   } else if (pathname === '/health') {
-    sendJson(res, 200, { ok: true, version: 'online-3', players: players.size,
-      accounts: Object.keys(accounts).length, lamhaUsers: Object.keys(lamha.users).length, lamhaPosts: lamha.posts.filter(p => !p.deletedAt).length, lamhaLives: lamhaLiveList().length, lamhaMessages: true, lamhaMessageImages: true, lamhaMessageAudio: true, lamhaChatBar: true, lamhaLivePhotoUI: true, lamhaLiveGuests: true, lamhaLiveGuestGrid: true, lamhaLiveFullScreen: true, lamhaVideoViews: true, lamhaFollowFriend: true, lamhaFollowersSaved: true, lamhaSettingsVideo: true, lamhaRecentlyDeleted: true, lamhaContentPrefs: true, lamhaMutedAccounts: true, lamhaAnalyticsTabs: true, lamhaSecurityCheck: true, lamhaGlobal: true, lamhaReposts: true, lamhaAccountSwitchLimit: 3, lamhaUniqueEmail: true, lamhaPostGridCover: true, lamhaFeedDisplayName: true, lamhaProfileNoCountryLanguage: true, lamhaSupport: true, lamhaComplaints: true, lamhaComplaintsApp: true, lamhaComplaintsAppButtonRemoved: true, lamhaComplaintAutoInbox: true, lamhaComplaintDirect: true, lamhaComplaintDirectNotify: true, lamhaComplaintAdminLink: true, lamhaComplaintAutoBan: lamhaModSettings().autoBan, lamhaAdminAssistant: true, lamhaAssistantLinked: true, lamhaSupportOwnerClaimed: !!lamha.supportOwnerHash, lamhaAccountsNeverVanish: true, lamhaAccountsAutoRestore: true, lamhaSessionsPersisted: true, lamhaMessageSendRecovery: true, lamhaPlatformUpdate: true, lamhaPlatformVersion: '2.66.0', lamhaComplaintsVersion: '1.7.0', lamhaAdminVersion: '1.3.0', lamhaModerationAI: true, lamhaAdminApp: true, lamhaAdminDirect: true, lamhaAdminOwnerClaimed: !!lamha.adminOwnerHash, lamhaAutoBan: lamhaModSettings().autoBan, lamhaModerationEnabled: lamhaModSettings().enabled, lamhaBannedUsers: Object.values(lamha.users).filter(u => lamhaBanned(u)).length, lamhaModerationActions: lamha.moderationLog.length, lamhaSupportAdminConfigured: lamhaSupportAdminConfigured(), lamhaSupportTickets: lamha.supportTickets.length, lamhaGoogle: true, lamhaGoogleConfigured: lamhaGoogleConfigured(), lamhaVideoMaxBytes: LAMHA_VIDEO_MAX_BYTES, lamhaMediaBudgetBytes: LAMHA_MEDIA_BUDGET_BYTES, factionLeaders: factionLeaders(),
+    sendJson(res, 200, { ok: true, version: 'online-3', ...roseKids.health(), players: players.size,
+      accounts: Object.keys(accounts).length, lamhaUsers: Object.keys(lamha.users).length, lamhaPosts: lamha.posts.filter(p => !p.deletedAt).length, lamhaLives: lamhaLiveList().length, lamhaMessages: true, lamhaMessageImages: true, lamhaMessageAudio: true, lamhaChatBar: true, lamhaLivePhotoUI: true, lamhaLiveGuests: true, lamhaLiveGuestGrid: true, lamhaLiveFullScreen: true, lamhaVideoViews: true, lamhaFollowFriend: true, lamhaFollowersSaved: true, lamhaSettingsVideo: true, lamhaRecentlyDeleted: true, lamhaContentPrefs: true, lamhaMutedAccounts: true, lamhaAnalyticsTabs: true, lamhaSecurityCheck: true, lamhaGlobal: true, lamhaReposts: true, lamhaAccountSwitchLimit: 3, lamhaUniqueEmail: true, lamhaPostGridCover: true, lamhaFeedDisplayName: true, lamhaProfileNoCountryLanguage: true, lamhaSupport: true, lamhaComplaints: true, lamhaComplaintsApp: true, lamhaComplaintsAppButtonRemoved: true, lamhaComplaintAutoInbox: true, lamhaComplaintDirect: true, lamhaComplaintDirectNotify: true, lamhaComplaintAdminLink: true, lamhaComplaintAutoBan: lamhaModSettings().autoBan, lamhaAdminAssistant: true, lamhaAssistantLinked: true, lamhaSupportOwnerClaimed: !!lamha.supportOwnerHash, lamhaAccountsNeverVanish: true, lamhaAccountsAutoRestore: true, lamhaSessionsPersisted: true, lamhaMessageSendRecovery: true, lamhaPlatformUpdate: true, ...externalHealth(), lamhaPlatformVersion: '2.68.0', lamhaGoogleSwitchSessionSaved: true, lamhaSaveEverything: true, lamhaNoAutoDelete: true, lamhaOwnerOnlyDelete: true, lamhaServerOwner: 'محمد', lamhaServerPrivate: true, lamhaMediaUsedBytes: lamhaMediaUsedBytes(), lamhaComplaintsVersion: '1.7.0', lamhaAdminVersion: '1.3.0', lamhaModerationAI: true, lamhaAdminApp: true, lamhaAdminDirect: true, lamhaAdminOwnerClaimed: !!lamha.adminOwnerHash, lamhaAutoBan: lamhaModSettings().autoBan, lamhaModerationEnabled: lamhaModSettings().enabled, lamhaBannedUsers: Object.values(lamha.users).filter(u => lamhaBanned(u)).length, lamhaModerationActions: lamha.moderationLog.length, lamhaSupportAdminConfigured: lamhaSupportAdminConfigured(), lamhaSupportTickets: lamha.supportTickets.length, lamhaGoogle: true, lamhaGoogleConfigured: lamhaGoogleConfigured(), lamhaVideoMaxBytes: LAMHA_VIDEO_MAX_BYTES, lamhaMediaBudgetBytes: LAMHA_MEDIA_BUDGET_BYTES, factionLeaders: factionLeaders(),
       uptimeSec: Math.floor((Date.now() - SERVER_STARTED_AT) / 1000),
       memoryMB: Math.round(process.memoryUsage().rss / 1048576) });
   } else { res.writeHead(404); res.end('not found'); }
@@ -2916,7 +3325,9 @@ setInterval(() => {
   }
   if (changed) broadcastPlayers();
 }, 1000).unref?.();
-checkFactionElections(); // catch up any due 3-month leader choice on startup/wake
-server.listen(PORT, HOST, () => {
-  console.log(`صنعاء رول بلاي — خادم الأونلاين online-3 يعمل على http://${HOST}:${PORT} (حساب بريد + صوت قرباني + مهام في مكانها + خدمات أكفأ)`);
+externalInit().then(() => {
+  checkFactionElections(); // catch up any due 3-month leader choice on startup/wake
+  server.listen(PORT, HOST, () => {
+    console.log(`خادم لمحة 1.0.0 يعمل على http://${HOST}:${PORT} (لمحة + شكاوى + إدارة + لعبة الحياة الواقعية${externalConfigured ? ' + حفظ خارجي' : ''})`);
+  });
 });
