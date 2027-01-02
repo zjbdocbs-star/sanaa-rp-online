@@ -333,6 +333,10 @@ function externalSnapshotPayload() {
     accounts, factionState,
     gameSessions: [...sessions.entries()],
     lamha,
+    // محمد: «لزم يكون مسح أطلب ال من اشخص مو طلقاي» — منتجات
+    // وطلبات روز كيدز في الحفظ الخارجي نفسه، فإعادة نشر الخادم
+    // المجاني لا تمسحها؛ المسح بيد محمد أو صاحب الطلب بس.
+    roseKids: roseKids.snapshot(),
   };
 }
 async function flushExternalState() {
@@ -386,12 +390,16 @@ function scheduleExternalSave() {
   externalTimer = setTimeout(() => { flushExternalState().catch(() => {}); }, 300);
   externalTimer.unref?.();
 }
+roseKids.setOnChange(scheduleExternalSave);
 function externalStateCounts(s) {
   if (!s) return 0;
   return Object.keys(s.accounts || {}).length
     + Object.keys((s.lamha && s.lamha.users) || {}).length
     + (((s.lamha && s.lamha.posts) || []).length)
-    + (((s.lamha && s.lamha.supportTickets) || []).length);
+    + (((s.lamha && s.lamha.supportTickets) || []).length)
+    + (((s.roseKids && s.roseKids.products) || []).length)
+    + (((s.roseKids && s.roseKids.orders) || []).length)
+    + (((s.roseKids && s.roseKids.conversations) || []).length);
 }
 function applyExternalState(s) {
   accounts = (s.accounts && typeof s.accounts === 'object') ? s.accounts : {};
@@ -406,6 +414,7 @@ function applyExternalState(s) {
   if (!Array.isArray(lamha.moderationLog)) lamha.moderationLog = [];
 if (!Array.isArray(lamha.liveHistory)) lamha.liveHistory = [];
 if (!Array.isArray(lamha.liveHistory)) lamha.liveHistory = [];
+  if (s.roseKids) roseKids.restore(s.roseKids);
   if (!lamha.sessions || typeof lamha.sessions !== 'object') lamha.sessions = {};
   lamhaSessions.clear();
   for (const [k, v] of Object.entries(lamha.sessions)) lamhaSessions.set(k, v);
@@ -448,7 +457,7 @@ async function externalInit() {
     const checksum = crypto.createHash('sha256').update(dataText).digest('hex');
     if (!wrapper.data || wrapper.data.format !== 'lamha-server-state' || checksum !== wrapper.checksum)
       throw new Error('النسخة الخارجية غير سليمة، ما استبدلنا البيانات الحالية');
-    const localSnapshot = { accounts, lamha };
+    const localSnapshot = { accounts, lamha, roseKids: roseKids.snapshot() };
     if (externalStateCounts(localSnapshot) > 0 && externalStateCounts(wrapper.data) === 0) {
       externalStatus.ready = true;
       externalDirty = true;
@@ -497,6 +506,8 @@ function externalHealth() {
     externalStateLoadedAt: externalStatus.loadedAt,
     externalStorageError: externalStatus.lastError,
     lamhaExternalPersistence: externalStatus.configured && externalStatus.ready && !externalStatus.blocked,
+    roseKidsExternalPersistence: externalStatus.configured && externalStatus.ready && !externalStatus.blocked,
+    roseKidsNoAutoDelete: true,
   };
 }
 

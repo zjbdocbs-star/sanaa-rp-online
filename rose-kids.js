@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const DATA_FILE = process.env.ROSE_DATA_FILE
   ? path.resolve(process.env.ROSE_DATA_FILE)
   : path.join(__dirname, 'data', 'rose-kids.json');
@@ -34,43 +34,64 @@ function emptyData() {
 }
 
 let data = emptyData();
+let onChange = null; // يُسجَّل من خادم اللعبة لحفظ روز كيدز خارجيًا
+function normalize(parsed) {
+  const base = emptyData();
+  const d = {
+    products: Array.isArray(parsed && parsed.products) ? parsed.products : [],
+    orders: Array.isArray(parsed && parsed.orders) ? parsed.orders : [],
+    conversations: Array.isArray(parsed && parsed.conversations) ? parsed.conversations : [],
+    settings: Object.assign(base.settings, (parsed && parsed.settings) || {}),
+    ownerDevices: Array.isArray(parsed && parsed.ownerDevices) ? parsed.ownerDevices : [],
+    ownerSecret: parsed && typeof parsed.ownerSecret === 'string' && parsed.ownerSecret
+      ? parsed.ownerSecret : base.ownerSecret,
+    nextOrderNumber: parsed && Number.isInteger(parsed.nextOrderNumber) && parsed.nextOrderNumber > 0
+      ? parsed.nextOrderNumber : 1001,
+  };
+  if (!d.settings.whatsappPhone && d.settings.phone) d.settings.whatsappPhone = d.settings.phone;
+  if (!d.settings.contactPhone && d.settings.phone) d.settings.contactPhone = d.settings.phone;
+  return d;
+}
 function load() {
   try {
-    const raw = fs.readFileSync(DATA_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    const base = emptyData();
-    data = {
-      products: Array.isArray(parsed.products) ? parsed.products : [],
-      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
-      conversations: Array.isArray(parsed.conversations) ? parsed.conversations : [],
-      settings: Object.assign(base.settings, parsed.settings || {}),
-      ownerDevices: Array.isArray(parsed.ownerDevices) ? parsed.ownerDevices : [],
-      ownerSecret: typeof parsed.ownerSecret === 'string' && parsed.ownerSecret
-        ? parsed.ownerSecret : base.ownerSecret,
-      nextOrderNumber: Number.isInteger(parsed.nextOrderNumber) && parsed.nextOrderNumber > 0
-        ? parsed.nextOrderNumber : 1001,
-    };
-    // ترحيل الرقم القديم الواحد إلى رقم واتساب ورقم تواصل
-    if (!data.settings.whatsappPhone && data.settings.phone) {
-      data.settings.whatsappPhone = data.settings.phone;
-    }
-    if (!data.settings.contactPhone && data.settings.phone) {
-      data.settings.contactPhone = data.settings.phone;
-    }
+    data = normalize(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')));
   } catch (e) {
     if (e.code !== 'ENOENT') {
-      console.error('تعذّرت قراءة ملف البيانات، البدء فارغًا:', e.message);
+      // محمد: «لزم يكون مسح أطلب ال من اشخص مو طلقاي» — ملف تالف
+      // لا يُمسح ولا يُستبدل تلقائيًا؛ يُحفظ كما هو نسخةً جانبًا.
+      console.error('تعذّرت قراءة ملف بيانات روز كيدز، حُفظ كما هو:', e.message);
+      try { fs.renameSync(DATA_FILE, DATA_FILE + '.corrupt-' + Date.now()); } catch (e2) {}
     }
     data = emptyData();
-    save();
+    save(false);
   }
 }
-function save() {
+function save(notify) {
   fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
   const tmp = DATA_FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
   fs.renameSync(tmp, DATA_FILE);
+  if (notify !== false && onChange) { try { onChange(); } catch (e) {} }
 }
+function counts() {
+  return { products: data.products.length, orders: data.orders.length,
+    conversations: data.conversations.length };
+}
+function snapshot() { return JSON.parse(JSON.stringify(data)); }
+function restore(snap) {
+  if (!snap || typeof snap !== 'object') return false;
+  const incoming = normalize(snap);
+  const inCount = incoming.products.length + incoming.orders.length + incoming.conversations.length;
+  const curCount = data.products.length + data.orders.length + data.conversations.length;
+  // لا تصفير تلقائي أبدًا: نسخة خارجية فارغة لا تمسح بيانات موجودة،
+  // وبيانات محلية موجودة لا تُستبدل بنسخة أقدم.
+  if (inCount === 0 && curCount > 0) return false;
+  if (curCount > 0) return false;
+  data = incoming;
+  save(false);
+  return true;
+}
+function setOnChange(fn) { onChange = typeof fn === 'function' ? fn : null; }
 
 // ---------- أدوات ----------
 const sha256 = (s) => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex');
@@ -590,4 +611,4 @@ function health() {
     roseKidsConversations: data.conversations.length,
   };
 }
-module.exports = { handle, health, VERSION };
+module.exports = { handle, health, VERSION, snapshot, restore, counts, setOnChange };
